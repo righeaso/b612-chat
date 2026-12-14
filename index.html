@@ -136,6 +136,57 @@
   .send-btn:disabled{opacity:.45;cursor:not-allowed}
   .live-note{flex:none;text-align:center;font-size:.74rem;color:var(--ink-soft);padding:6px 12px 0;line-height:1.55}
   @media (prefers-reduced-motion: reduce){.role{transition:none}.role:hover{transform:none}}
+
+  /* ===== Starry sky background (always on) ===== */
+  body{
+    background:
+      radial-gradient(ellipse 85% 55% at 18% -10%, rgba(122,142,255,.28), transparent 60%),
+      radial-gradient(ellipse 60% 42% at 86% -4%, rgba(255,196,120,.14), transparent 60%),
+      radial-gradient(ellipse 70% 50% at 55% 115%, rgba(88,80,180,.22), transparent 60%),
+      linear-gradient(180deg,#050a20 0%,#0c173c 42%,#17255a 76%,#222e63 100%);
+    background-attachment:fixed;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:
+    radial-gradient(2px 2px at 30% 29%, rgba(255,255,255,1) 50%, transparent 51%),
+    radial-gradient(1px 1px at 77% 75%, rgba(255,255,255,0.45) 50%, transparent 51%),
+    radial-gradient(1px 1px at 47% 41%, rgba(255,255,255,0.45) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 10% 56%, rgba(255,255,255,0.45) 50%, transparent 51%),
+    radial-gradient(1px 1px at 52% 62%, rgba(255,255,255,0.45) 50%, transparent 51%),
+    radial-gradient(2px 2px at 31% 73%, rgba(255,255,255,0.6) 50%, transparent 51%),
+    radial-gradient(2px 2px at 58% 67%, rgba(255,255,255,1) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 35% 89%, rgba(255,255,255,1) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 70% 15%, rgba(255,255,255,0.45) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 87% 27%, rgba(255,255,255,0.6) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 3% 48%, rgba(255,255,255,1) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 94% 92%, rgba(255,255,255,0.75) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 35% 50%, rgba(255,255,255,0.9) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 70% 35%, rgba(255,255,255,0.9) 50%, transparent 51%),
+    radial-gradient(2px 2px at 19% 14%, rgba(255,255,255,0.75) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 9% 62%, rgba(255,255,255,0.75) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 83% 17%, rgba(255,255,255,0.6) 50%, transparent 51%),
+    radial-gradient(1px 1px at 12% 12%, rgba(255,255,255,0.45) 50%, transparent 51%),
+    radial-gradient(1px 1px at 20% 80%, rgba(255,255,255,0.45) 50%, transparent 51%),
+    radial-gradient(1px 1px at 73% 18%, rgba(255,255,255,1) 50%, transparent 51%),
+    radial-gradient(1px 1px at 53% 14%, rgba(255,255,255,0.45) 50%, transparent 51%),
+    radial-gradient(1px 1px at 15% 19%, rgba(255,255,255,1) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 13% 64%, rgba(255,255,255,0.75) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 12% 62%, rgba(255,255,255,0.45) 50%, transparent 51%),
+    radial-gradient(2px 2px at 80% 38%, rgba(255,255,255,0.6) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 19% 7%, rgba(255,255,255,0.9) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 6% 63%, rgba(255,255,255,1) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 38% 17%, rgba(255,255,255,0.9) 50%, transparent 51%),
+    radial-gradient(2px 2px at 96% 77%, rgba(255,255,255,0.6) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 64% 12%, rgba(255,255,255,0.45) 50%, transparent 51%);
+    animation:b612twinkle 3.8s ease-in-out infinite alternate;
+  }
+  @keyframes b612twinkle{from{opacity:.72}to{opacity:1}}
+  .wrap,#chatScreen{position:relative;z-index:1}
+  .join-head h1{color:#fdf6d8;text-shadow:0 2px 20px rgba(255,220,130,.35)}
+  .join-head p{color:#c7cff5}
+  .join-head p strong{color:#ffe9a8}
+  .empty-note{color:#c7cff5}
 </style>
 </head>
 <body>
