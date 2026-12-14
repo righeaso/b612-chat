@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>小聊天程式多人版 — B612 星球聊天室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+  :root{
+    --bg:#eef1fb; --bg2:#dfe6fa; --panel:#ffffff; --panel2:#f4f6ff;
+    --ink:#232946; --ink-soft:#5a6080; --line:#d5dbf2;
+    --gold:#c9922e; --gold-soft:#fdf3d8;
+    --mine:#2f4b9a; --mine-ink:#ffffff;
+    --other:#ffffff; --other-ink:#232946;
+    --ok:#1f9d66; --warn:#d9930d; --bad:#d64545;
+    --shadow:0 10px 30px rgba(35,41,70,.14);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1226; --bg2:#141b3d; --panel:#1a2142; --panel2:#212a52;
+      --ink:#eef0ff; --ink-soft:#a7add6; --line:#333d6e;
+      --gold:#e8b84b; --gold-soft:#2c2a18;
+      --mine:#3f63c8; --mine-ink:#ffffff;
+      --other:#232c55; --other-ink:#eef0ff;
+      --shadow:0 10px 30px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+    background:
+      radial-gradient(1.5px 1.5px at 12% 18%, rgba(255,255,255,.9) 50%, transparent 51%),
+      radial-gradient(1px 1px at 78% 8%, rgba(255,255,255,.7) 50%, transparent 51%),
+      radial-gradient(1.2px 1.2px at 88% 32%, rgba(255,255,255,.6) 50%, transparent 51%),
+      radial-gradient(1px 1px at 34% 6%, rgba(255,255,255,.55) 50%, transparent 51%),
+      radial-gradient(1.4px 1.4px at 56% 14%, rgba(255,255,255,.5) 50%, transparent 51%),
+      linear-gradient(180deg,var(--bg2),var(--bg) 55%);
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+  button{font:inherit;cursor:pointer}
+  .wrap{max-width:760px;margin:0 auto;padding:18px 16px 28px}
+  h1,h2{font-family:"Noto Serif TC",serif;margin:0}
+  /* ---------- Join screen ---------- */
+  .join-head{text-align:center;padding:14px 6px 6px}
+  .planet{font-size:2rem;line-height:1}
+  .join-head h1{font-size:1.75rem;font-weight:900;letter-spacing:.02em;margin-top:6px}
+  .join-head p{color:var(--ink-soft);margin:8px auto 0;max-width:30em;line-height:1.65;font-size:.95rem}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-top:16px}
+  .card h2{font-size:1.05rem;font-weight:700;margin-bottom:4px}
+  .card .hint{color:var(--ink-soft);font-size:.86rem;margin:0 0 14px;line-height:1.6}
+  .roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px}
+  .role{
+    border:2px solid var(--line);background:var(--panel2);border-radius:16px;
+    padding:14px 8px 12px;text-align:center;color:var(--ink);
+    display:flex;flex-direction:column;align-items:center;gap:8px;min-height:44px;
+    transition:border-color .15s, transform .15s;
+  }
+  .role:hover{transform:translateY(-2px)}
+  .role.selected{border-color:var(--gold);background:var(--gold-soft)}
+  .role .avatar{width:76px;height:76px;border-radius:50%;overflow:hidden;flex:none;box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+  .role .avatar svg{width:100%;height:100%;display:block}
+  .role .rname{font-weight:700;font-size:1rem}
+  .role .rdesc{font-size:.76rem;color:var(--ink-soft);line-height:1.45}
+  label.flabel{display:block;font-weight:700;font-size:.95rem;margin-bottom:8px}
+  input[type="text"]{
+    width:100%;border:1.5px solid var(--line);border-radius:12px;background:var(--panel2);
+    color:var(--ink);padding:11px 14px;font:inherit;font-size:1rem;
+  }
+  input[type="text"]:focus{outline:2px solid var(--gold);outline-offset:1px;border-color:transparent}
+  .row2{display:grid;grid-template-columns:1fr;gap:14px}
+  @media(min-width:560px){.row2{grid-template-columns:1.4fr 1fr}}
+  .room-note{font-size:.8rem;color:var(--ink-soft);margin-top:6px;line-height:1.55}
+  .enter-btn{
+    width:100%;margin-top:18px;border:none;border-radius:14px;padding:14px;
+    background:var(--mine);color:#fff;font-size:1.08rem;font-weight:700;letter-spacing:.04em;
+  }
+  .enter-btn:disabled{opacity:.45;cursor:not-allowed}
+  .notice{
+    margin-top:16px;border:1px dashed var(--gold);border-radius:14px;padding:12px 14px;
+    font-size:.84rem;line-height:1.7;color:var(--ink-soft);background:var(--gold-soft);
+  }
+  .notice strong{color:var(--ink)}
+  .join-error{display:none;margin-top:12px;color:var(--bad);font-size:.9rem;font-weight:500}
+  /* ---------- Chat screen ---------- */
+  #chatScreen{display:none;height:100dvh;flex-direction:column;max-width:760px;margin:0 auto}
+  .chat-top{
+    flex:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:12px 14px;border-bottom:1px solid var(--line);
+    background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(6px);
+  }
+  .chat-top .t-avatar{width:42px;height:42px;border-radius:50%;overflow:hidden;flex:none}
+  .chat-top .t-avatar svg{width:100%;height:100%;display:block}
+  .chat-top .t-main{flex:1;min-width:140px}
+  .chat-top .t-room{font-family:"Noto Serif TC",serif;font-weight:700;font-size:1.02rem}
+  .chat-top .t-me{font-size:.8rem;color:var(--ink-soft)}
+  .status{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:500;
+    border:1px solid var(--line);border-radius:999px;padding:5px 11px;background:var(--panel2)}
+  .status .dot{width:9px;height:9px;border-radius:50%;background:var(--warn);flex:none}
+  .status.on .dot{background:var(--ok)}
+  .status.off .dot{background:var(--bad)}
+  .leave-btn{border:1.5px solid var(--line);background:var(--panel);color:var(--ink);
+    border-radius:999px;padding:7px 14px;font-size:.86rem;font-weight:500;min-height:36px}
+  #messages{flex:1;overflow-y:auto;padding:16px 14px 10px;display:flex;flex-direction:column;gap:12px}
+  .sys{text-align:center;font-size:.8rem;color:var(--ink-soft)}
+  .sys span{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 12px;display:inline-block;line-height:1.5}
+  .msg{display:flex;gap:9px;max-width:88%;align-items:flex-end}
+  .msg .m-avatar{width:38px;height:38px;border-radius:50%;overflow:hidden;flex:none}
+  .msg .m-avatar svg{width:100%;height:100%;display:block}
+  .msg .bubble-wrap{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .msg .m-name{font-size:.76rem;color:var(--ink-soft);font-weight:500;padding:0 4px}
+  .msg .bubble{
+    border-radius:16px;padding:9px 13px;line-height:1.6;font-size:.97rem;
+    word-break:break-word;white-space:pre-wrap;
+  }
+  .msg.other{align-self:flex-start}
+  .msg.other .bubble{background:var(--other);color:var(--other-ink);border:1px solid var(--line);border-bottom-left-radius:5px}
+  .msg.mine{align-self:flex-end;flex-direction:row-reverse}
+  .msg.mine .bubble-wrap{align-items:flex-end}
+  .msg.mine .bubble{background:var(--mine);color:var(--mine-ink);border-bottom-right-radius:5px}
+  .msg .m-time{font-size:.7rem;color:var(--ink-soft);padding:0 4px}
+  .empty-note{text-align:center;color:var(--ink-soft);font-size:.9rem;line-height:1.8;padding:26px 10px}
+  .composer{
+    flex:none;display:flex;gap:9px;padding:10px 12px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    border-top:1px solid var(--line);background:var(--panel);
+  }
+  .composer input{flex:1}
+  .send-btn{border:none;border-radius:12px;background:var(--mine);color:#fff;font-weight:700;padding:0 20px;font-size:1rem}
+  .send-btn:disabled{opacity:.45;cursor:not-allowed}
+  .live-note{flex:none;text-align:center;font-size:.74rem;color:var(--ink-soft);padding:6px 12px 0;line-height:1.55}
+  @media (prefers-reduced-motion: reduce){.role{transition:none}.role:hover{transform:none}}
+</style>
+</head>
+<body>
+
+<!-- ======== Join screen ======== -->
+<div class="wrap" id="joinScreen">
+  <div class="join-head">
+    <div class="planet" aria-hidden="true">🪐</div>
+    <h1>B612 星球聊天室</h1>
+    <p>選一個角色、填上暱名，就能走進聊天室。把這個頁面的連結傳給朋友，請他們進<strong>同一個房間代碼</strong>，你們打的字就會即時傳給彼此。</p>
+  </div>
+
+  <div class="card">
+    <h2>第一步 · 選你的角色</h2>
+    <p class="hint">五位 B612 的居民，挑一位當你的 2D 頭像。</p>
+    <div class="roles" id="roleGrid" role="radiogroup" aria-label="選擇角色"></div>
+  </div>
+
+  <div class="card">
+    <h2>第二步 · 填暱名與房間</h2>
+    <p class="hint">暱名會顯示在你的每則訊息旁邊；房間代碼相同的朋友，才會在同一間聊天室相遇。</p>
+    <div class="row2">
+      <div>
+        <label class="flabel" for="nickInput">你的暱名</label>
+        <input type="text" id="nickInput" maxlength="16" placeholder="例如：星星收集家" autocomplete="off" />
+      </div>
+      <div>
+        <label class="flabel" for="roomInput">房間代碼</label>
+        <input type="text" id="roomInput" maxlength="24" placeholder="b612" autocomplete="off" />
+        <div class="room-note">朋友傳連結給你時，房間代碼會自動帶入；自己開房間的話，取一個代碼再告訴朋友即可。</div>
+      </div>
+    </div>
+    <div class="join-error" id="joinError"></div>
+    <button class="enter-btn" id="enterBtn" disabled>走進聊天室 →</button>
+    <div class="notice">
+      <strong>先說清楚：</strong>這間聊天室透過公開的即時中繼服務傳訊息，適合跟朋友輕鬆閒聊；訊息只在連線當下傳遞，<strong>不會保存、也沒有歷史紀錄</strong>，離開後就看不到之前的對話。請不要在這裡傳密碼、帳號、住址等敏感個人資訊喔。
+    </div>
+  </div>
+</div>
+
+<!-- ======== Chat screen ======== -->
+<div id="chatScreen">
+  <div class="chat-top">
+    <div class="t-avatar" id="topAvatar"></div>
+    <div class="t-main">
+      <div class="t-room">B612 星球聊天室 · 房間 <span id="topRoom"></span></div>
+      <div class="t-me" id="topMe"></div>
+    </div>
+    <span class="status" id="statusPill"><span class="dot"></span><span id="statusText">連線中…</span></span>
+    <span class="status" id="onlinePill" title="最近一分鐘內在線的人數">👥 <span id="onlineCount">1</span> 人在線</span>
+    <button class="leave-btn" id="leaveBtn">離開聊天室</button>
+  </div>
+  <div id="messages" aria-live="polite"></div>
+  <div class="live-note">訊息透過公開中繼即時傳送、不保存紀錄 — 請勿傳密碼或敏感個資。</div>
+  <form class="composer" id="composer">
+    <input type="text" id="msgInput" maxlength="500" placeholder="想跟大家說什麼呢？" autocomplete="off" disabled />
+    <button type="submit" class="send-btn" id="sendBtn" disabled>送出</button>
+  </form>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- 2D avatar artwork (inline SVG, one per role) ---------- */
+  var AVATARS = {
+    rose: { name:"玫瑰", desc:"玻璃罩裡，獨一無二的那朵",
+      svg:'<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" fill="#fde8ec"/><circle cx="50" cy="46" r="30" fill="#fdfdfd" opacity=".55"/><path d="M50 78 V58" stroke="#3e7d4e" stroke-width="4" stroke-linecap="round"/><path d="M50 68 q-10 -2 -13 -10 q10 0 13 6 Z" fill="#57a468"/><path d="M50 64 q10 -2 13 -10 q-10 0 -13 6 Z" fill="#57a468"/><circle cx="50" cy="42" r="13" fill="#e5484d"/><path d="M41 40 a9 9 0 1 1 13 8 a7 7 0 1 0 -9 -7 a5 5 0 1 1 6 4" fill="none" stroke="#b02a30" stroke-width="3" stroke-linecap="round"/><path d="M26 82 h48" stroke="#c9922e" stroke-width="4" stroke-linecap="round"/><path d="M32 24 a24 24 0 0 1 36 0" fill="none" stroke="#9db8dd" stroke-width="2.5"/></svg>' },
+    prince: { name:"小王子", desc:"來自 B612，正在旅行",
+      svg:'<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" fill="#e8f3e0"/><circle cx="50" cy="88" r="26" fill="#bcd7a8"/><path d="M38 62 q12 -8 24 0 l3 22 H35 Z" fill="#4e7d4a"/><path d="M50 58 L38 44 h24 Z" fill="#f6e7c8"/><circle cx="50" cy="38" r="15" fill="#ffd9b3"/><path d="M35 36 q-2 -16 15 -17 q17 1 15 17 q-4 -10 -8 -12 q1 6 -2 8 q-6 -7 -14 -6 q-4 3 -6 10Z" fill="#f2c230"/><circle cx="45" cy="39" r="1.8" fill="#333"/><circle cx="55" cy="39" r="1.8" fill="#333"/><path d="M46 46 q4 3 8 0" stroke="#c96f4a" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M63 60 q12 4 10 14 q-8 2 -13 -4 Z" fill="#d64545"/></svg>' },
+    fox: { name:"狐狸", desc:"麥田邊，等一個朋友",
+      svg:'<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" fill="#fdf0dc"/><path d="M28 34 L24 12 L46 24 Z" fill="#e07f2e"/><path d="M72 34 L76 12 L54 24 Z" fill="#e07f2e"/><path d="M30 30 L28 18 L40 25 Z" fill="#f6c98f"/><path d="M70 30 L72 18 L60 25 Z" fill="#f6c98f"/><ellipse cx="50" cy="56" rx="27" ry="24" fill="#ef8f3c"/><path d="M32 62 q18 20 36 0 q-4 16 -18 16 q-14 0 -18 -16Z" fill="#fff4e0"/><circle cx="40" cy="52" r="2.6" fill="#33241a"/><circle cx="60" cy="52" r="2.6" fill="#33241a"/><ellipse cx="50" cy="64" rx="4" ry="3" fill="#33241a"/><path d="M50 67 v4 M50 71 q-4 4 -8 2 M50 71 q4 4 8 2" stroke="#33241a" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>' },
+    snake: { name:"蛇", desc:"沙漠裡，說話像謎語",
+      svg:'<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" fill="#fdf6d8"/><ellipse cx="50" cy="82" rx="34" ry="7" fill="#ecd98f"/><path d="M24 76 q26 10 52 0 q4 6 -4 8 q-22 5 -44 0 q-8 -2 -4 -8Z" fill="#d9a92c"/><path d="M32 68 q18 -8 36 0 q3 6 -5 8 q-13 3 -26 0 q-8 -2 -5 -8Z" fill="#e8bc3e"/><path d="M58 62 q14 -6 12 -20 q-1 -10 -10 -12" fill="none" stroke="#e8bc3e" stroke-width="11" stroke-linecap="round"/><circle cx="60" cy="28" r="9" fill="#e8bc3e"/><circle cx="57" cy="27" r="1.7" fill="#333"/><circle cx="64" cy="27" r="1.7" fill="#333"/><path d="M66 32 q6 1 8 -3 M74 29 l3 -2 M74 29 l3 2" stroke="#d64545" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>' },
+    pilot: { name:"飛行員", desc:"迫降沙漠，修著飛機",
+      svg:'<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" fill="#e2ecfa"/><path d="M34 66 q16 -8 32 0 l4 20 H30 Z" fill="#7a5c3e"/><circle cx="50" cy="44" r="16" fill="#ffdcb8"/><path d="M33 42 a17 17 0 0 1 34 0 l0 -4 a17 12 0 0 0 -34 0 Z" fill="#8a6844"/><rect x="31" y="38" width="38" height="5" rx="2.5" fill="#5d422a"/><circle cx="43" cy="45" r="5.5" fill="none" stroke="#3c4b5c" stroke-width="2.4"/><circle cx="57" cy="45" r="5.5" fill="none" stroke="#3c4b5c" stroke-width="2.4"/><path d="M48.5 45 h3" stroke="#3c4b5c" stroke-width="2.4"/><circle cx="43" cy="46" r="1.6" fill="#333"/><circle cx="57" cy="46" r="1.6" fill="#333"/><path d="M46 55 q4 3 8 0" stroke="#c96f4a" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M66 30 l10 -8 M76 22 l-2 6 M76 22 l6 -1" stroke="#9db8dd" stroke-width="2.2" stroke-linecap="round"/></svg>' }
+  };
+  var ROLE_IDS = ["rose","prince","fox","snake","pilot"];
+
+  /* ---------- State ---------- */
+  var clientId = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2,9);
+  var selectedRole = null;
+  var myNick = "", myRole = null, room = "b612";
+  var client = null, connected = false, brokerIdx = 0, joined = false;
+  var seenMsgIds = {};
+  var presence = {}; /* clientId -> lastSeen ms */
+  var presenceTimer = null, pruneTimer = null;
+
+  var BROKERS = ["wss://broker.emqx.io:8084/mqtt", "wss://test.mosquitto.org:8081"];
+  function topicFor(r){ return "muse/xiaochat/v1/room/" + r; }
+
+  function sanitizeRoom(s){
+    s = (s || "").toLowerCase().replace(/[^a-z0-9\-_]/g,"").slice(0,24);
+    return s || "b612";
+  }
+  function qsRoom(){
+    try { return sanitizeRoom(new URLSearchParams(location.search).get("room") || ""); }
+    catch(e){ return "b612"; }
+  }
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function fmtTime(ts){
+    var d = new Date(ts);
+    var hh = d.getHours(), mm = d.getMinutes();
+    return (hh<10?"0":"")+hh+":"+(mm<10?"0":"")+mm;
+  }
+
+  /* ---------- Join screen ---------- */
+  var roleGrid = document.getElementById("roleGrid");
+  var nickInput = document.getElementById("nickInput");
+  var roomInput = document.getElementById("roomInput");
+  var enterBtn = document.getElementById("enterBtn");
+  var joinError = document.getElementById("joinError");
+  roomInput.value = qsRoom();
+
+  ROLE_IDS.forEach(function(id){
+    var r = AVATARS[id];
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "role"; b.setAttribute("role","radio"); b.setAttribute("aria-checked","false");
+    b.innerHTML = '<span class="avatar">'+r.svg+'</span><span class="rname">'+r.name+'</span><span class="rdesc">'+r.desc+'</span>';
+    b.addEventListener("click", function(){
+      selectedRole = id;
+      Array.prototype.forEach.call(roleGrid.children, function(el){ el.classList.remove("selected"); el.setAttribute("aria-checked","false"); });
+      b.classList.add("selected"); b.setAttribute("aria-checked","true");
+      validateJoin();
+    });
+    roleGrid.appendChild(b);
+  });
+  function validateJoin(){
+    enterBtn.disabled = !(selectedRole && nickInput.value.trim().length > 0);
+  }
+  nickInput.addEventListener("input", validateJoin);
+  nickInput.addEventListener("keydown", function(e){ if(e.key==="Enter" && !enterBtn.disabled) enterBtn.click(); });
+
+  enterBtn.addEventListener("click", function(){
+    myNick = nickInput.value.trim().slice(0,16);
+    myRole = selectedRole;
+    room = sanitizeRoom(roomInput.value);
+    if(!myNick || !myRole){
+      joinError.style.display = "block";
+      joinError.textContent = "要先選好角色、填好暱名，才能進聊天室喔。";
+      return;
+    }
+    joinError.style.display = "none";
+    enterChat();
+  });
+
+  /* ---------- Chat screen ---------- */
+  var joinScreen = document.getElementById("joinScreen");
+  var chatScreen = document.getElementById("chatScreen");
+  var messagesEl = document.getElementById("messages");
+  var msgInput = document.getElementById("msgInput");
+  var sendBtn = document.getElementById("sendBtn");
+  var statusPill = document.getElementById("statusPill");
+  var statusText = document.getElementById("statusText");
+  var onlineCount = document.getElementById("onlineCount");
+
+  function setStatus(mode, text){
+    statusPill.classList.remove("on","off");
+    if(mode==="on") statusPill.classList.add("on");
+    if(mode==="off") statusPill.classList.add("off");
+    statusText.textContent = text;
+    var canSend = (mode==="on");
+    msgInput.disabled = !canSend; sendBtn.disabled = !canSend;
+    if(canSend) msgInput.focus();
+  }
+
+  function addSystem(text){
+    var div = document.createElement("div");
+    div.className = "sys";
+    div.innerHTML = "<span>" + esc(text) + "</span>";
+    messagesEl.appendChild(div);
+    scrollBottom();
+  }
+  function scrollBottom(){ messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+  function addChatMessage(m){
+    if(m.id && seenMsgIds[m.id]) return;
+    if(m.id) seenMsgIds[m.id] = 1;
+    var role = AVATARS[m.role] ? m.role : "prince";
+    var mine = m.clientId === clientId;
+    var div = document.createElement("div");
+    div.className = "msg " + (mine ? "mine" : "other");
+    div.innerHTML =
+      '<span class="m-avatar">' + AVATARS[role].svg + '</span>' +
+      '<span class="bubble-wrap">' +
+        (mine ? "" : '<span class="m-name">' + esc(m.nickname) + ' · ' + AVATARS[role].name + '</span>') +
+        '<span class="bubble">' + esc(m.text) + '</span>' +
+        '<span class="m-time">' + fmtTime(m.ts || Date.now()) + '</span>' +
+      '</span>';
+    messagesEl.appendChild(div);
+    scrollBottom();
+  }
+
+  function notePresence(id){ if(id) presence[id] = Date.now(); refreshOnline(); }
+  function refreshOnline(){
+    var now = Date.now(), n = 0;
+    for(var k in presence){ if(now - presence[k] < 70000) n++; }
+    onlineCount.textContent = Math.max(n, 1);
+  }
+
+  function payload(obj){
+    obj.clientId = clientId; obj.nickname = myNick; obj.role = myRole;
+    obj.ts = Date.now();
+    return JSON.stringify(obj);
+  }
+  function publish(obj){
+    if(client && connected){ try { client.publish(topicFor(room), payload(obj), {qos:0}); } catch(e){} }
+  }
+
+  function handleMessage(raw){
+    var m;
+    try { m = JSON.parse(raw); } catch(e){ return; }
+    if(!m || !m.clientId) return;
+    notePresence(m.clientId);
+    if(m.type === "chat"){ addChatMessage(m); }
+    else if(m.type === "join"){
+      if(m.clientId !== clientId) addSystem("✦ " + m.nickname + "（" + (AVATARS[m.role]?AVATARS[m.role].name:"") + "）走進了聊天室");
+      /* reply with a presence ping so the newcomer can count us */
+      if(m.clientId !== clientId) publish({type:"presence"});
+    }
+    else if(m.type === "leave"){
+      delete presence[m.clientId]; refreshOnline();
+      if(m.clientId !== clientId) addSystem("✦ " + m.nickname + " 離開了聊天室");
+    }
+  }
+
+  function connectBroker(){
+    if(typeof mqtt === "undefined"){
+      setStatus("off","連線元件載入失敗，請重新整理頁面再試");
+      return;
+    }
+    var url = BROKERS[brokerIdx];
+    var willPayload = JSON.stringify({type:"leave", clientId:clientId, nickname:myNick, role:myRole, ts:Date.now()});
+    try {
+      client = mqtt.connect(url, {
+        clientId: "xiaochat-" + clientId,
+        clean: true,
+        reconnectPeriod: 3000,
+        connectTimeout: 12000,
+        will: { topic: topicFor(room), payload: willPayload, qos: 0, retain: false }
+      });
+    } catch(e){
+      tryNextBroker();
+      return;
+    }
+    var gotConnect = false;
+    client.on("connect", function(){
+      gotConnect = true; connected = true; joined = true;
+      setStatus("on","已連線 · 可以聊天了");
+      client.subscribe(topicFor(room), {qos:0}, function(){
+        publish({type:"join"});
+        publish({type:"presence"});
+      });
+      clearInterval(presenceTimer);
+      presenceTimer = setInterval(function(){ publish({type:"presence"}); notePresence(clientId); }, 20000);
+      notePresence(clientId);
+    });
+    client.on("reconnect", function(){ connected = false; setStatus("","重新連線中…"); });
+    client.on("offline", function(){ connected = false; setStatus("off","已離線，等待重連…"); });
+    client.on("close", function(){
+      connected = false;
+      if(!gotConnect && brokerIdx < BROKERS.length - 1){ tryNextBroker(); }
+    });
+    client.on("error", function(){
+      if(!gotConnect && brokerIdx < BROKERS.length - 1){ try { client.end(true); } catch(e){} tryNextBroker(); }
+    });
+    client.on("message", function(t, buf){ handleMessage(buf.toString()); });
+  }
+  function tryNextBroker(){
+    brokerIdx++;
+    if(brokerIdx >= BROKERS.length){ setStatus("off","連不上中繼服務，請稍後再試"); return; }
+    setStatus("","換一條線路連線中…");
+    connectBroker();
+  }
+
+  function enterChat(){
+    joinScreen.style.display = "none";
+    chatScreen.style.display = "flex";
+    document.getElementById("topAvatar").innerHTML = AVATARS[myRole].svg;
+    document.getElementById("topRoom").textContent = room;
+    document.getElementById("topMe").textContent = "你是 " + myNick + " · " + AVATARS[myRole].name;
+    messagesEl.innerHTML = '<div class="empty-note">✦ 歡迎來到 B612 星球聊天室 ✦<br>朋友進同一個房間代碼「' + esc(room) + '」後，你們的訊息就會即時互傳。<br>對話只在連線當下出現，不會被保存下來。</div>';
+    presence = {}; notePresence(clientId);
+    clearInterval(pruneTimer);
+    pruneTimer = setInterval(refreshOnline, 15000);
+    brokerIdx = 0; joined = false;
+    setStatus("","連線中…");
+    connectBroker();
+  }
+
+  function leaveChat(silent){
+    if(client){
+      if(!silent) publish({type:"leave"});
+      clearInterval(presenceTimer);
+      try { client.end(true); } catch(e){}
+      client = null;
+    }
+    connected = false; joined = false;
+    clearInterval(pruneTimer);
+  }
+
+  document.getElementById("leaveBtn").addEventListener("click", function(){
+    leaveChat(false);
+    chatScreen.style.display = "none";
+    joinScreen.style.display = "";
+    messagesEl.innerHTML = "";
+  });
+  window.addEventListener("beforeunload", function(){ if(joined) publish({type:"leave"}); });
+
+  document.getElementById("composer").addEventListener("submit", function(e){
+    e.preventDefault();
+    var text = msgInput.value.trim();
+    if(!text || !connected) return;
+    publish({type:"chat", id:"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,8), text:text.slice(0,500)});
+    msgInput.value = "";
+    msgInput.focus();
+  });
+})();
+</script>
+</body>
+</html>
