@@ -646,8 +646,8 @@
   var pendingLetter = null;
   var letterPromptEl = document.getElementById("letterPrompt");
   var letterInboxEl = document.getElementById("letterInbox");
-  var letterModal = document.getElementById("letterModal");
-  var readModal = document.getElementById("readModal");
+  function letterModalEl(){ return document.getElementById("letterModal"); }
+  function readModalEl(){ return document.getElementById("readModal"); }
 
   function maybeLetterPrompt(cid){
     var e = exch[cid];
@@ -674,16 +674,24 @@
     letterTarget = cid;
     document.getElementById("letterToLine").textContent = "寫給 " + (e ? e.nick : "") + "（" + (e && AVATARS[e.role] ? AVATARS[e.role].name : "") + "）。信會乘著夜航飛機出發，什麼時候降落，由天空決定。";
     document.getElementById("letterText").value = "";
-    letterModal.style.display = "flex";
+    letterModalEl().style.display = "flex";
   }
-  document.getElementById("letterCancel").addEventListener("click", function(){ letterModal.style.display = "none"; });
-  document.getElementById("letterSend").addEventListener("click", function(){
-    var text = document.getElementById("letterText").value.trim();
-    if(!text || !letterTarget) return;
-    publish({type:"letter", to:letterTarget, text:text.slice(0,1000)});
-    letterModal.style.display = "none";
-    addSystem("✦ 星際來信已起飛，正在夜航中 — 它會在對的時間降落");
-  });
+  function initLetterUI(){
+    var cancel = document.getElementById("letterCancel");
+    var send = document.getElementById("letterSend");
+    var close = document.getElementById("readClose");
+    if(cancel) cancel.addEventListener("click", function(){ letterModalEl().style.display = "none"; });
+    if(send) send.addEventListener("click", function(){
+      var text = document.getElementById("letterText").value.trim();
+      if(!text || !letterTarget) return;
+      publish({type:"letter", to:letterTarget, text:text.slice(0,1000)});
+      letterModalEl().style.display = "none";
+      addSystem("✦ 星際來信已起飛，正在夜航中 — 它會在對的時間降落");
+    });
+    if(close) close.addEventListener("click", function(){ readModalEl().style.display = "none"; });
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", initLetterUI);
+  else initLetterUI();
   function showLetterInbox(m){
     letterInboxEl.innerHTML = "";
     var span = document.createElement("span");
@@ -697,13 +705,12 @@
       var role = AVATARS[pendingLetter.role] ? pendingLetter.role : "prince";
       document.getElementById("readFrom").innerHTML = '<span class="f-avatar">' + AVATARS[role].svg + '</span><span><strong>' + esc(pendingLetter.nickname) + '</strong> · ' + AVATARS[role].name + '</span>';
       document.getElementById("readText").textContent = pendingLetter.text || "";
-      readModal.style.display = "flex";
+      readModalEl().style.display = "flex";
       pendingLetter = null;
     });
     letterInboxEl.appendChild(span); letterInboxEl.appendChild(open);
     letterInboxEl.style.display = "flex";
   }
-  document.getElementById("readClose").addEventListener("click", function(){ readModal.style.display = "none"; });
   function planeFly(){
     var fx = document.getElementById("planeFx");
     fx.classList.remove("fly");
