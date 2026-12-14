@@ -326,6 +326,22 @@
   var BROKERS = ["wss://broker.emqx.io:8084/mqtt", "wss://test.mosquitto.org:8081"];
   function topicFor(r){ return "muse/xiaochat/v1/room/" + r; }
 
+  /* ---------- Session persistence (survive page refresh) ---------- */
+  var SESSION_KEY = "b612chat.session.v1";
+  function saveSession(){
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify({nick:myNick, role:myRole, room:room, cid:clientId})); } catch(e){}
+  }
+  function loadSession(){
+    try {
+      var d = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+      if(d && d.nick && AVATARS[d.role]){
+        return { nick:String(d.nick).slice(0,16), role:d.role, room:sanitizeRoom(d.room || "b612"), cid:(typeof d.cid === "string" && d.cid) ? d.cid : null };
+      }
+    } catch(e){}
+    return null;
+  }
+  function clearSession(){ try { localStorage.removeItem(SESSION_KEY); } catch(e){} }
+
   function sanitizeRoom(s){
     s = (s || "").toLowerCase().replace(/[^a-z0-9\-_]/g,"").slice(0,24);
     return s || "b612";
@@ -382,6 +398,7 @@
       return;
     }
     joinError.style.display = "none";
+    saveSession();
     enterChat();
   });
 
@@ -452,10 +469,11 @@
     var m;
     try { m = JSON.parse(raw); } catch(e){ return; }
     if(!m || !m.clientId) return;
+    var wasKnown = !!presence[m.clientId];
     notePresence(m.clientId);
     if(m.type === "chat"){ addChatMessage(m); }
     else if(m.type === "join"){
-      if(m.clientId !== clientId) addSystem("✦ " + m.nickname + "（" + (AVATARS[m.role]?AVATARS[m.role].name:"") + "）走進了聊天室");
+      if(m.clientId !== clientId && !wasKnown) addSystem("✦ " + m.nickname + "（" + (AVATARS[m.role]?AVATARS[m.role].name:"") + "）走進了聊天室");
       /* reply with a presence ping so the newcomer can count us */
       if(m.clientId !== clientId) publish({type:"presence"});
     }
@@ -471,14 +489,12 @@
       return;
     }
     var url = BROKERS[brokerIdx];
-    var willPayload = JSON.stringify({type:"leave", clientId:clientId, nickname:myNick, role:myRole, ts:Date.now()});
     try {
       client = mqtt.connect(url, {
         clientId: "xiaochat-" + clientId,
         clean: true,
         reconnectPeriod: 3000,
-        connectTimeout: 12000,
-        will: { topic: topicFor(room), payload: willPayload, qos: 0, retain: false }
+        connectTimeout: 12000
       });
     } catch(e){
       tryNextBroker();
@@ -541,12 +557,12 @@
   }
 
   document.getElementById("leaveBtn").addEventListener("click", function(){
+    clearSession();
     leaveChat(false);
     chatScreen.style.display = "none";
     joinScreen.style.display = "";
     messagesEl.innerHTML = "";
   });
-  window.addEventListener("beforeunload", function(){ if(joined) publish({type:"leave"}); });
 
   document.getElementById("composer").addEventListener("submit", function(e){
     e.preventDefault();
@@ -556,6 +572,28 @@
     msgInput.value = "";
     msgInput.focus();
   });
+
+  /* ---------- Auto-rejoin after refresh ---------- */
+  (function restoreSession(){
+    var saved = loadSession();
+    if(!saved) return;
+    var qs = "";
+    try { qs = new URLSearchParams(location.search).get("room") || ""; } catch(e){}
+    if(qs && sanitizeRoom(qs) !== saved.room) return; /* explicit new-room link wins */
+    if(saved.cid) clientId = saved.cid;
+    myNick = saved.nick; myRole = saved.role; room = saved.room;
+    selectedRole = saved.role;
+    nickInput.value = saved.nick;
+    roomInput.value = saved.room;
+    Array.prototype.forEach.call(roleGrid.children, function(b, idx){
+      var on = ROLE_IDS[idx] === saved.role;
+      b.classList.toggle("selected", on);
+      b.setAttribute("aria-checked", on ? "true" : "false");
+    });
+    validateJoin();
+    enterChat();
+    addSystem("✦ 頁面重新整理過，已自動帶你回到聊天室");
+  })();
 })();
 </script>
 
