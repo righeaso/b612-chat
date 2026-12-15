@@ -1092,11 +1092,11 @@
     for(var k in game.flowers){
       var f = game.flowers[k];
       if(f.gone) continue;
-      if(!f.watered && !f.wilted && now > f.spawnTs + 4200){
+      if(!f.watered && !f.wilted && now > f.spawnTs + 6000){
         f.wilted = true;
         if(f.el) f.el.classList.add("wilted");
       }
-      if((f.wilted && now > f.spawnTs + 5000) || (f.watered && f.waterTs && now > f.waterTs + 1300)){
+      if((f.wilted && now > f.spawnTs + 7200) || (f.watered && f.waterTs && now > f.waterTs + 1300)){
         f.gone = true;
         if(f.el && f.el.parentNode) f.el.parentNode.removeChild(f.el);
       }
