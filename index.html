@@ -264,6 +264,20 @@
   #planeFx{position:fixed;top:12%;left:-180px;z-index:70;pointer-events:none;display:none}
   #planeFx.fly{display:block;animation:planefly 4.2s linear forwards}
   @keyframes planefly{from{transform:translateX(0)}to{transform:translateX(calc(100vw + 360px))}}
+
+  .quiz-progress{color:var(--ink-soft);font-size:.82rem;margin-bottom:8px}
+  .quiz-q{font-size:1.02rem;font-weight:700;line-height:1.6;margin-bottom:12px}
+  .quiz-opts{display:flex;flex-direction:column;gap:10px}
+  .quiz-opt{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:.95rem;line-height:1.55;cursor:pointer;color:var(--ink);font-family:inherit}
+  .quiz-opt:hover{border-color:var(--gold);background:var(--gold-soft)}
+  .quiz-wait{color:var(--ink-soft);line-height:1.8}
+  .result-hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+  .result-hero .avatar{width:110px;height:138px;border-radius:50%;overflow:hidden;box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+  .result-hero .avatar svg,.result-hero .avatar img{width:100%;height:100%;display:block;object-fit:cover}
+  .result-hero .rname{font-weight:700;font-size:1.25rem}
+  .result-hero .rdesc{font-size:.85rem;color:var(--ink-soft)}
+  .result-why{margin-top:10px;line-height:1.8;color:var(--ink);background:var(--gold-soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:.93rem;text-align:left}
+  .result-note{margin-top:10px;font-size:.85rem;color:var(--ink-soft);line-height:1.7}
 </style>
 </head>
 <body>
@@ -273,34 +287,35 @@
   <div class="join-head">
     <div class="planet" aria-hidden="true">🪐</div>
     <h1>B612 星球聊天室</h1>
-    <p>選一個角色、填上暱名，就能走進聊天室。把這個頁面的連結傳給朋友，請他們進<strong>同一個房間代碼</strong>，你們打的字就會即時傳給彼此。</p>
+    <p>先給星球一個房間代碼，再回答它的三個問題 — 它會把最像你的角色交給你，同一個房間裡，每位居民都是獨一無二的。把這個頁面的連結傳給朋友，請他們進<strong>同一個房間代碼</strong>，你們打的字就會即時傳給彼此。</p>
   </div>
 
-  <div class="card">
-    <h2>第一步 · 選你的角色</h2>
-    <p class="hint">五位 B612 的居民，挑一位當你的 2D 頭像。</p>
-    <div class="roles" id="roleGrid" role="radiogroup" aria-label="選擇角色"></div>
-  </div>
-
-  <div class="card">
-    <h2>第二步 · 填暱名與房間</h2>
-    <p class="hint">暱名會顯示在你的每則訊息旁邊；房間代碼相同的朋友，才會在同一間聊天室相遇。</p>
-    <div class="row2">
-      <div>
-        <label class="flabel" for="nickInput">你的暱名</label>
-        <input type="text" id="nickInput" maxlength="16" placeholder="例如：星星收集家" autocomplete="off" />
-      </div>
-      <div>
-        <label class="flabel" for="roomInput">房間代碼</label>
-        <input type="text" id="roomInput" maxlength="24" placeholder="b612" autocomplete="off" />
-        <div class="room-note">朋友傳連結給你時，房間代碼會自動帶入；自己開房間的話，取一個代碼再告訴朋友即可。</div>
-      </div>
-    </div>
-    <div class="join-error" id="joinError"></div>
-    <button class="enter-btn" id="enterBtn" disabled>走進聊天室 →</button>
+  <div class="card" id="roomCard">
+    <h2>第一步 · 先給星球一個房間</h2>
+    <p class="hint">房間代碼相同的朋友，才會在同一間聊天室相遇。朋友傳連結給你時，代碼會自動帶入；自己開房間的話，取一個代碼再告訴朋友即可。</p>
+    <label class="flabel" for="roomInput">房間代碼</label>
+    <input type="text" id="roomInput" maxlength="24" placeholder="b612" autocomplete="off" />
+    <button class="enter-btn" id="quizStartBtn" type="button">回答星球的三個問題 →</button>
     <div class="notice">
       <strong>先說清楚：</strong>這間聊天室透過公開的即時中繼服務傳訊息，適合跟朋友輕鬆閒聊；訊息只在連線當下傳遞，<strong>不會保存、也沒有歷史紀錄</strong>，離開後就看不到之前的對話。請不要在這裡傳密碼、帳號、住址等敏感個人資訊喔。
     </div>
+  </div>
+
+  <div class="card" id="quizCard" style="display:none">
+    <h2>第二步 · 星球想認識你</h2>
+    <p class="hint">沒有對錯，照心裡真正的想法選就好。星球會依照你的回答，把最像你的角色交給你 — 同一個房間裡，每位居民都是獨一無二的。</p>
+    <div id="quizBody"></div>
+  </div>
+
+  <div class="card" id="resultCard" style="display:none">
+    <h2>第三步 · 這是星球給你的角色</h2>
+    <div id="resultBody"></div>
+    <div style="margin-top:14px">
+      <label class="flabel" for="nickInput">你的暱名</label>
+      <input type="text" id="nickInput" maxlength="16" placeholder="例如：星星收集家" autocomplete="off" />
+    </div>
+    <div class="join-error" id="joinError"></div>
+    <button class="enter-btn" id="enterBtn" disabled>走進聊天室 →</button>
   </div>
 
   <div class="card">
@@ -354,7 +369,7 @@
 
   /* ---------- State ---------- */
   var clientId = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2,9);
-  var selectedRole = null;
+  var assignedRole = null;
   var myNick = "", myRole = null, room = "b612";
   var client = null, connected = false, brokerIdx = 0, joined = false;
   var seenMsgIds = {};
@@ -400,7 +415,6 @@
   }
 
   /* ---------- Join screen ---------- */
-  var roleGrid = document.getElementById("roleGrid");
   var nickInput = document.getElementById("nickInput");
   var roomInput = document.getElementById("roomInput");
   var enterBtn = document.getElementById("enterBtn");
@@ -411,28 +425,146 @@
     if(qNick) nickInput.value = qNick.slice(0,16);
   } catch(e){}
 
-  ROLE_IDS.forEach(function(id){
-    var r = AVATARS[id];
-    var b = document.createElement("button");
-    b.type = "button"; b.className = "role"; b.setAttribute("role","radio"); b.setAttribute("aria-checked","false");
-    b.innerHTML = '<span class="avatar">'+r.svg+'</span><span class="rname">'+r.name+'</span><span class="rdesc">'+r.desc+'</span>';
-    b.addEventListener("click", function(){
-      selectedRole = id;
-      Array.prototype.forEach.call(roleGrid.children, function(el){ el.classList.remove("selected"); el.setAttribute("aria-checked","false"); });
-      b.classList.add("selected"); b.setAttribute("aria-checked","true");
+  /* ---------- Quiz: the planet assigns your role ---------- */
+  var QUIZ = [
+    { q:"你來到一顆沒人認識你的星球，第一個想做的事是？", opts:[
+      {t:"找一塊向陽的地方，把自己安頓得漂漂亮亮", w:{rose:2}},
+      {t:"到處走走，看看這裡有什麼", w:{prince:2}},
+      {t:"找一個人，慢慢跟他變熟", w:{fox:2}},
+      {t:"找個高處，安靜看著這一切", w:{snake:2}},
+      {t:"把一路的故事，講給願意聽的人", w:{pilot:2}}
+    ]},
+    { q:"朋友心情不好，你通常會怎麼做？", opts:[
+      {t:"幫他把日子打理好，吃飽睡好再說", w:{rose:2}},
+      {t:"先問他發生什麼事，想懂他的心情", w:{prince:2}},
+      {t:"什麼都不說，就坐在他旁邊陪他", w:{fox:2}},
+      {t:"說一句有點謎樣的話，讓他自己想通", w:{snake:2}},
+      {t:"講一個自己以前的故事給他聽", w:{pilot:2}}
+    ]},
+    { q:"如果可以留一樣東西在這顆星球上，你會留什麼？", opts:[
+      {t:"一朵被好好照顧的花", w:{rose:2}},
+      {t:"一張畫著下一站的地圖", w:{prince:2}},
+      {t:"一個「每天同一時間，來這裡坐坐」的約定", w:{fox:2}},
+      {t:"一句讓人想很久的話", w:{snake:2}},
+      {t:"一本寫滿旅途的故事筆記", w:{pilot:2}}
+    ]}
+  ];
+  var ROLE_WHY = {
+    rose:"因為你知道，被好好在乎，是一件值得驕傲的事。星球需要有人提醒大家：想被愛，就要勇敢說出來。",
+    prince:"因為你的眼睛還會發亮，心裡裝著一百個為什麼。星球需要一個永遠好奇的人，替大家去看還沒看過的地方。",
+    fox:"因為你懂，關係是一天一天慢慢養出來的。星球需要你教大家什麼叫馴養 — 還有，為什麼看見麥田，會想起一個人。",
+    snake:"因為你話不多，可是每一句都讓人想很久。星球需要一個安靜的謎，提醒大家：真正重要的東西，眼睛是看不見的。",
+    pilot:"因為你走過很遠的路，口袋裡裝滿了故事。星球需要一個說故事的人，把遠方帶給留在原地的人。"
+  };
+  var roomCard = document.getElementById("roomCard");
+  var quizCard = document.getElementById("quizCard");
+  var resultCard = document.getElementById("resultCard");
+  var quizBody = document.getElementById("quizBody");
+  var resultBody = document.getElementById("resultBody");
+  var quizScores = null, quizStep = 0;
+
+  function probeRoom(roomCode, done){
+    var taken = {};
+    var probeId = "probe" + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+    var idx = 0, finished = false, pc = null, t1 = null, t2 = null, t3 = null;
+    function finish(){
+      if(finished) return; finished = true;
+      clearTimeout(t1); clearTimeout(t2); clearTimeout(t3);
+      if(pc){ try { pc.end(true); } catch(e){} pc = null; }
+      done(taken);
+    }
+    function nextBroker(){
+      idx++;
+      if(idx < BROKERS.length) tryConnect(); else finish();
+    }
+    function tryConnect(){
+      if(typeof mqtt === "undefined"){ finish(); return; }
+      var opened = false;
+      try {
+        pc = mqtt.connect(BROKERS[idx], { clientId:"xiaochat-" + probeId, clean:true, reconnectPeriod:0, connectTimeout:8000 });
+      } catch(e){ nextBroker(); return; }
+      pc.on("connect", function(){
+        opened = true; clearTimeout(t3);
+        pc.subscribe(topicFor(roomCode), {qos:0}, function(){
+          var ping = JSON.stringify({type:"probe", clientId:probeId, nickname:"", role:"", ts:Date.now()});
+          try { pc.publish(topicFor(roomCode), ping, {qos:0}); } catch(e){}
+          t2 = setTimeout(function(){ try { pc.publish(topicFor(roomCode), ping, {qos:0}); } catch(e){} }, 3000);
+          t1 = setTimeout(finish, 7000);
+        });
+      });
+      pc.on("message", function(t, buf){
+        try {
+          var m = JSON.parse(buf.toString());
+          if(m && m.clientId && m.clientId !== probeId && AVATARS[m.role]) taken[m.role] = true;
+        } catch(e){}
+      });
+      pc.on("error", function(){ if(!opened){ try { pc.end(true); } catch(e){} nextBroker(); } });
+      t3 = setTimeout(function(){ if(!opened){ try { pc.end(true); } catch(e){} nextBroker(); } }, 9000);
+    }
+    tryConnect();
+  }
+
+  function renderQuizStep(){
+    var item = QUIZ[quizStep];
+    var html = '<div class="quiz-progress">第 ' + (quizStep + 1) + ' 題 · 共 ' + QUIZ.length + ' 題</div>' +
+      '<div class="quiz-q">' + esc(item.q) + '</div><div class="quiz-opts">';
+    item.opts.forEach(function(o, i){ html += '<button type="button" class="quiz-opt" data-i="' + i + '">' + esc(o.t) + '</button>'; });
+    html += '</div>';
+    quizBody.innerHTML = html;
+    Array.prototype.forEach.call(quizBody.querySelectorAll(".quiz-opt"), function(btn){
+      btn.addEventListener("click", function(){
+        var o = item.opts[Number(btn.getAttribute("data-i"))];
+        for(var k in o.w) quizScores[k] = (quizScores[k] || 0) + o.w[k];
+        quizStep++;
+        if(quizStep < QUIZ.length) renderQuizStep(); else finishQuiz();
+      });
+    });
+  }
+
+  function finishQuiz(){
+    quizBody.innerHTML = '<div class="quiz-wait">✦ 星球正在看看，房間裡已經住了誰……</div>';
+    var target = sanitizeRoom(roomInput.value);
+    probeRoom(target, function(taken){
+      var ranked = ROLE_IDS.slice().sort(function(a, b){
+        var d = (quizScores[b] || 0) - (quizScores[a] || 0);
+        return d !== 0 ? d : ROLE_IDS.indexOf(a) - ROLE_IDS.indexOf(b);
+      });
+      var top = ranked[0], pick = null, roomFull = false;
+      for(var i = 0; i < ranked.length; i++){ if(!taken[ranked[i]]){ pick = ranked[i]; break; } }
+      if(!pick){ pick = top; roomFull = true; }
+      assignedRole = pick;
+      var r = AVATARS[pick];
+      var note = "";
+      if(roomFull) note = '<div class="result-note">這個房間的五位居民都到齊了，星球破例讓你用最像你的角色進去 — 偶爾，星球上也會有兩朵一樣的花。</div>';
+      else if(pick !== top) note = '<div class="result-note">這顆星球已經有一位「' + esc(AVATARS[top].name) + '」了 — 每位居民都是獨一無二的，所以星球把另一個也很像你的角色交給你。</div>';
+      resultBody.innerHTML =
+        '<div class="result-hero"><span class="avatar">' + r.svg + '</span>' +
+        '<span class="rname">' + esc(r.name) + '</span>' +
+        '<span class="rdesc">' + esc(r.desc) + '</span></div>' +
+        '<div class="result-why">星球為什麼選了你 — ' + esc(ROLE_WHY[pick]) + '</div>' + note;
+      quizCard.style.display = "none";
+      resultCard.style.display = "";
       validateJoin();
     });
-    roleGrid.appendChild(b);
+  }
+
+  document.getElementById("quizStartBtn").addEventListener("click", function(){
+    quizScores = {}; quizStep = 0; assignedRole = null;
+    roomCard.style.display = "none";
+    resultCard.style.display = "none";
+    quizCard.style.display = "";
+    renderQuizStep();
   });
+  roomInput.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); document.getElementById("quizStartBtn").click(); } });
   function validateJoin(){
-    enterBtn.disabled = !(selectedRole && nickInput.value.trim().length > 0);
+    enterBtn.disabled = !(assignedRole && nickInput.value.trim().length > 0);
   }
   nickInput.addEventListener("input", validateJoin);
   nickInput.addEventListener("keydown", function(e){ if(e.key==="Enter" && !enterBtn.disabled) enterBtn.click(); });
 
   enterBtn.addEventListener("click", function(){
     myNick = nickInput.value.trim().slice(0,16);
-    myRole = selectedRole;
+    myRole = assignedRole;
     room = sanitizeRoom(roomInput.value);
     if(!myNick || !myRole){
       joinError.style.display = "block";
@@ -511,6 +643,10 @@
     var m;
     try { m = JSON.parse(raw); } catch(e){ return; }
     if(!m || !m.clientId) return;
+    if(m.type === "probe"){
+      if(m.clientId !== clientId) publish({type:"presence"});
+      return;
+    }
     var wasKnown = !!presence[m.clientId];
     notePresence(m.clientId);
     if(m.type === "chat"){
@@ -624,6 +760,11 @@
     chatScreen.style.display = "none";
     joinScreen.style.display = "";
     messagesEl.innerHTML = "";
+    assignedRole = null; quizScores = null; quizStep = 0;
+    quizCard.style.display = "none";
+    resultCard.style.display = "none";
+    roomCard.style.display = "";
+    enterBtn.disabled = true;
   });
 
   document.getElementById("composer").addEventListener("submit", function(e){
@@ -728,14 +869,9 @@
     if(qs && sanitizeRoom(qs) !== saved.room) return; /* explicit new-room link wins */
     if(saved.cid) clientId = saved.cid;
     myNick = saved.nick; myRole = saved.role; room = saved.room;
-    selectedRole = saved.role;
+    assignedRole = saved.role;
     nickInput.value = saved.nick;
     roomInput.value = saved.room;
-    Array.prototype.forEach.call(roleGrid.children, function(b, idx){
-      var on = ROLE_IDS[idx] === saved.role;
-      b.classList.toggle("selected", on);
-      b.setAttribute("aria-checked", on ? "true" : "false");
-    });
     validateJoin();
     enterChat();
     addSystem("✦ 頁面重新整理過，已自動帶你回到聊天室");
