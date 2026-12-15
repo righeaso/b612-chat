@@ -278,6 +278,19 @@
   .result-hero .rdesc{font-size:.85rem;color:var(--ink-soft)}
   .result-why{margin-top:10px;line-height:1.8;color:var(--ink);background:var(--gold-soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:.93rem;text-align:left}
   .result-note{margin-top:10px;font-size:.85rem;color:var(--ink-soft);line-height:1.7}
+
+  .game-box{max-width:560px}
+  .game-bar{display:flex;justify-content:space-between;font-weight:700;font-size:.92rem;margin-bottom:8px;color:#232946}
+  .game-field{position:relative;height:320px;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#141f3d 0%,#1d2f52 55%,#274a33 56%,#2c5238 100%)}
+  .game-field::before{content:"✦ ✦  ✦ ✦ ✦";position:absolute;top:8px;left:0;right:0;text-align:center;color:rgba(253,246,216,.75);font-size:.8rem;letter-spacing:14px}
+  .mound{position:absolute;width:56px;height:16px;border-radius:50%;background:#5b4632;transform:translate(-50%,-50%);cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+  .mound:active{background:#6d5540}
+  .flower{position:absolute;transform:translate(-50%,-92%);cursor:pointer;animation:pop .25s ease-out;z-index:2}
+  .flower.watered{filter:drop-shadow(0 0 6px rgba(255,230,150,.95))}
+  .flower.wilted{filter:grayscale(.8);opacity:.55;transform:translate(-50%,-92%) rotate(16deg)}
+  @keyframes pop{from{scale:.3;opacity:0}to{scale:1;opacity:1}}
+  .game-end{margin-top:12px;line-height:1.8;font-size:.95rem;background:var(--gold-soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .game-end .q{display:block;margin-top:6px;color:#8a7420;font-size:.9rem}
 </style>
 </head>
 <body>
@@ -341,6 +354,8 @@
   <div id="messages" aria-live="polite"></div>
   <div id="letterPrompt" class="letter-prompt" style="display:none"></div>
   <div id="letterInbox" class="letter-prompt" style="display:none"></div>
+  <div id="gamePrompt" class="letter-prompt" style="display:none"></div>
+  <div id="gameInbox" class="letter-prompt" style="display:none"></div>
   <div class="live-note">訊息透過公開中繼即時傳送、不保存紀錄 — 請勿傳密碼或敏感個資。</div>
   <form class="composer" id="composer">
     <input type="text" id="msgInput" maxlength="500" placeholder="想跟大家說什麼呢？" autocomplete="off" disabled />
@@ -656,6 +671,7 @@
         ex.n++; ex.nick = m.nickname; ex.role = m.role;
         lastPartner = m.clientId;
         maybeLetterPrompt(m.clientId);
+        maybeGamePrompt(m.clientId);
       }
     }
     else if(m.type === "join"){
@@ -675,7 +691,29 @@
         }, flightMs);
       }
     }
+    else if(m.type === "game-invite"){
+      if(m.to === clientId) showGameInvite(m);
+    }
+    else if(m.type === "game-accept"){
+      if(m.to === clientId) onGameAccept(m);
+    }
+    else if(m.type === "game-decline"){
+      if(m.to === clientId) onGameDecline(m);
+    }
+    else if(m.type === "game-cancel"){
+      if(m.to === clientId){ var gi = document.getElementById("gameInbox"); if(gi) gi.style.display = "none"; incomingInvite = null; }
+    }
+    else if(m.type === "game-start"){
+      if(m.to === clientId) onGameStart(m);
+    }
+    else if(m.type === "game-act"){
+      if(game && m.gid === game.gid) applyGameAct(m);
+    }
+    else if(m.type === "game-abort"){
+      if(game && m.gid === game.gid && m.clientId !== clientId) endGamePanel("對方先結束了這場遊戲 — 沒關係，玫瑰會等你們下次再來。");
+    }
     else if(m.type === "leave"){
+      if(game && m.clientId === game.partner) endGamePanel("對方離開了聊天室，遊戲先到這裡 — 玫瑰會等你們下次再來。");
       delete presence[m.clientId]; refreshOnline();
       if(m.clientId !== clientId) addSystem("✦ " + m.nickname + " 離開了聊天室");
     }
@@ -777,6 +815,7 @@
     if(lastPartner && exch[lastPartner]){
       exch[lastPartner].n++;
       maybeLetterPrompt(lastPartner);
+      maybeGamePrompt(lastPartner);
     }
   });
 
@@ -860,6 +899,268 @@
     setTimeout(function(){ fx.classList.remove("fly"); }, 4400);
   }
 
+
+  /* ---------- Pair game: Water the Roses (prince x rose, trial) ---------- */
+  var gamePromptEl = document.getElementById("gamePrompt");
+  var gameInboxEl = document.getElementById("gameInbox");
+  function gameModalEl(){ return document.getElementById("gameModal"); }
+  var game = null;               /* active game state */
+  var pendingInvite = null;      /* {gid, to} — I invited, waiting */
+  var incomingInvite = null;     /* invite I received */
+  var acceptedGid = null;        /* invite I accepted, waiting for start */
+  var inviteTimeout = null;
+  var HOLES = [[16,32],[50,24],[84,34],[24,58],[56,52],[86,60],[16,84],[48,82],[78,86]];
+  var BUD = '<svg viewBox="0 0 40 52" width="38" height="50"><path d="M20 52 V30" stroke="#3e7d44" stroke-width="3" fill="none"/><path d="M20 43 q-9 -1 -11 -10 q9 0 11 10" fill="#4c9956"/><path d="M20 38 q9 -1 11 -10 q-9 0 -11 10" fill="#57a862"/><circle cx="20" cy="19" r="10" fill="#c94f6d"/><path d="M12 15 a8.5 8.5 0 0 1 16 0 a8.5 8.5 0 0 1 -16 0" fill="#e2687e"/><circle cx="20" cy="17" r="4" fill="#f2a0ae"/></svg>';
+  var BLOOM = '<svg viewBox="0 0 44 54" width="42" height="52"><path d="M22 54 V32" stroke="#3e7d44" stroke-width="3" fill="none"/><path d="M22 45 q-9 -1 -11 -10 q9 0 11 10" fill="#4c9956"/><path d="M22 40 q9 -1 11 -10 q-9 0 -11 10" fill="#57a862"/><circle cx="22" cy="20" r="13" fill="#d94f70"/><circle cx="13" cy="15" r="6.5" fill="#e2687e"/><circle cx="31" cy="15" r="6.5" fill="#e2687e"/><circle cx="22" cy="11" r="6.5" fill="#ef8296"/><circle cx="22" cy="20" r="5" fill="#f7b267"/><path d="M34 2 q3 5 0 8 q-3 -3 0 -8" fill="#7ec3e8"/></svg>';
+
+  function isWaterPair(myR, otherR){
+    return (myR === "prince" && otherR === "rose") || (myR === "rose" && otherR === "prince");
+  }
+  function maybeGamePrompt(cid){
+    var e = exch[cid];
+    if(!e || e.n < 10 || e.gamePrompted || game || pendingInvite) return;
+    if(!isWaterPair(myRole, e.role)) return;
+    e.gamePrompted = true;
+    gamePromptEl.innerHTML = "";
+    var span = document.createElement("span");
+    span.className = "lp-text";
+    span.textContent = "你和 " + e.nick + " 聊得正投緣 — 星球悄悄解鎖了一個小遊戲：『幫玫瑰澆水』。要邀請他一起玩嗎？";
+    var yes = document.createElement("button");
+    yes.className = "lp-yes"; yes.type = "button"; yes.textContent = "邀請他玩";
+    yes.addEventListener("click", function(){ sendGameInvite(cid); });
+    var no = document.createElement("button");
+    no.className = "lp-no"; no.type = "button"; no.textContent = "下次再說";
+    no.addEventListener("click", function(){ gamePromptEl.style.display = "none"; });
+    gamePromptEl.appendChild(span); gamePromptEl.appendChild(yes); gamePromptEl.appendChild(no);
+    gamePromptEl.style.display = "flex";
+  }
+  function sendGameInvite(cid){
+    var e = exch[cid]; if(!e) return;
+    var gid = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+    pendingInvite = {gid:gid, to:cid};
+    publish({type:"game-invite", game:"water", to:cid, gid:gid});
+    gamePromptEl.innerHTML = "";
+    var span = document.createElement("span");
+    span.className = "lp-text";
+    span.textContent = "已邀請 " + e.nick + " 一起玩『幫玫瑰澆水』，等他點頭…";
+    var cancel = document.createElement("button");
+    cancel.className = "lp-no"; cancel.type = "button"; cancel.textContent = "取消邀請";
+    cancel.addEventListener("click", function(){
+      if(pendingInvite){ publish({type:"game-cancel", to:pendingInvite.to, gid:pendingInvite.gid}); pendingInvite = null; }
+      clearTimeout(inviteTimeout);
+      gamePromptEl.style.display = "none";
+    });
+    gamePromptEl.appendChild(span); gamePromptEl.appendChild(cancel);
+    gamePromptEl.style.display = "flex";
+    clearTimeout(inviteTimeout);
+    inviteTimeout = setTimeout(function(){
+      if(pendingInvite && pendingInvite.gid === gid){ pendingInvite = null; gamePromptEl.style.display = "none"; }
+    }, 60000);
+  }
+  function showGameInvite(m){
+    if(game || pendingInvite) return;
+    incomingInvite = {gid:m.gid, from:m.clientId, nick:m.nickname, role:m.role};
+    gameInboxEl.innerHTML = "";
+    var span = document.createElement("span");
+    span.className = "lp-text";
+    span.textContent = m.nickname + " 邀請你一起玩『幫玫瑰澆水』 — 一段只屬於你們兩個的小小相遇。";
+    var yes = document.createElement("button");
+    yes.className = "lp-yes"; yes.type = "button"; yes.textContent = "一起玩";
+    yes.addEventListener("click", function(){
+      if(!incomingInvite) return;
+      acceptedGid = incomingInvite.gid;
+      publish({type:"game-accept", to:incomingInvite.from, gid:incomingInvite.gid});
+      incomingInvite = null;
+      gameInboxEl.style.display = "none";
+      addSystem("✦ 你答應了邀請 — 小飛機正在把遊戲場地搬來…");
+    });
+    var no = document.createElement("button");
+    no.className = "lp-no"; no.type = "button"; no.textContent = "先不要";
+    no.addEventListener("click", function(){
+      if(incomingInvite) publish({type:"game-decline", to:incomingInvite.from, gid:incomingInvite.gid});
+      incomingInvite = null;
+      gameInboxEl.style.display = "none";
+    });
+    gameInboxEl.appendChild(span); gameInboxEl.appendChild(yes); gameInboxEl.appendChild(no);
+    gameInboxEl.style.display = "flex";
+  }
+  function onGameAccept(m){
+    if(!pendingInvite || m.gid !== pendingInvite.gid) return;
+    clearTimeout(inviteTimeout);
+    var partner = pendingInvite.to; pendingInvite = null;
+    gamePromptEl.style.display = "none";
+    var startTs = Date.now() + 1800;
+    publish({type:"game-start", to:partner, gid:m.gid, startTs:startTs});
+    openGame(partner, m.gid, startTs);
+  }
+  function onGameDecline(m){
+    if(!pendingInvite || m.gid !== pendingInvite.gid) return;
+    clearTimeout(inviteTimeout); pendingInvite = null;
+    gamePromptEl.style.display = "none";
+    addSystem("✦ " + m.nickname + " 這次先不要玩 — 沒關係，玫瑰會等你們。");
+  }
+  function onGameStart(m){
+    if(!acceptedGid || m.gid !== acceptedGid) return;
+    acceptedGid = null;
+    openGame(m.clientId, m.gid, m.startTs || Date.now());
+  }
+  function openGame(partnerId, gid, startTs){
+    var e = exch[partnerId];
+    game = {
+      gid:gid, partner:partnerId,
+      partnerNick: e ? e.nick : "對方", partnerRole: e ? e.role : (myRole === "prince" ? "rose" : "prince"),
+      startTs:startTs, endsTs:startTs + 30000,
+      flowers:{}, count:0, seq:0, over:false, tick:null
+    };
+    var hint = document.getElementById("gameHint");
+    hint.textContent = myRole === "rose"
+      ? "你是玫瑰：點一點土丘，喚醒你的玫瑰冒出頭 — 小王子會來幫你澆水。一次最多三朵喔。"
+      : "你是小王子：玫瑰冒出頭的時候點它，幫它澆水 — 別讓它等到枯萎。30 秒內一起澆滿 10 朵。";
+    document.getElementById("gameScore").textContent = "已澆 0 / 10 朵";
+    document.getElementById("gameClock").textContent = "準備中…";
+    document.getElementById("gameEnd").style.display = "none";
+    document.getElementById("gameQuit").style.display = "";
+    document.getElementById("gameClose").style.display = "none";
+    var field = document.getElementById("gameField");
+    field.innerHTML = "";
+    HOLES.forEach(function(h, i){
+      var d = document.createElement("div");
+      d.className = "mound"; d.style.left = h[0] + "%"; d.style.top = h[1] + "%";
+      d.setAttribute("data-hole", i);
+      field.appendChild(d);
+    });
+    gameModalEl().style.display = "flex";
+    game.tick = setInterval(gameTick, 200);
+    gameTick();
+  }
+  function gameRunning(){
+    if(!game || game.over) return false;
+    var now = Date.now();
+    return now >= game.startTs && now < game.endsTs;
+  }
+  function aliveCount(){
+    var n = 0;
+    for(var k in game.flowers){ var f = game.flowers[k]; if(!f.watered && !f.wilted) n++; }
+    return n;
+  }
+  function holeBusy(hole){
+    for(var k in game.flowers){ var f = game.flowers[k]; if(f.hole === hole && !f.gone) return true; }
+    return false;
+  }
+  function trySpawn(hole){
+    if(!gameRunning() || myRole !== "rose") return;
+    if(holeBusy(hole) || aliveCount() >= 3) return;
+    game.seq++;
+    var fid = game.gid + "-" + clientId.slice(-4) + "-" + game.seq;
+    publish({type:"game-act", gid:game.gid, act:"spawn", fid:fid, hole:hole, ts:Date.now()});
+  }
+  function tryWater(fid){
+    if(!gameRunning() || myRole !== "prince") return;
+    var f = game.flowers[fid];
+    if(!f || f.watered || f.wilted) return;
+    publish({type:"game-act", gid:game.gid, act:"water", fid:fid, ts:Date.now()});
+  }
+  function applyGameAct(m){
+    if(!game || game.over) return;
+    var field = document.getElementById("gameField");
+    if(m.act === "spawn"){
+      if(game.flowers[m.fid]) return;
+      var f = {hole:m.hole, spawnTs:m.ts || Date.now(), watered:false, wilted:false, gone:false, el:null};
+      var d = document.createElement("div");
+      d.className = "flower"; d.innerHTML = BUD;
+      d.style.left = HOLES[m.hole][0] + "%"; d.style.top = HOLES[m.hole][1] + "%";
+      (function(fid){ d.addEventListener("click", function(){ tryWater(fid); }); })(m.fid);
+      field.appendChild(d);
+      f.el = d;
+      game.flowers[m.fid] = f;
+    }
+    else if(m.act === "water"){
+      var w = game.flowers[m.fid];
+      if(!w || w.watered || w.wilted) return;
+      w.watered = true; w.waterTs = m.ts || Date.now();
+      if(w.el){ w.el.classList.add("watered"); w.el.innerHTML = BLOOM; }
+      game.count++;
+      document.getElementById("gameScore").textContent = "已澆 " + game.count + " / 10 朵";
+    }
+  }
+  function gameTick(){
+    if(!game) return;
+    var now = Date.now();
+    var clock = document.getElementById("gameClock");
+    if(now < game.startTs) clock.textContent = "準備中…";
+    else if(now < game.endsTs) clock.textContent = "剩 " + Math.ceil((game.endsTs - now) / 1000) + " 秒";
+    for(var k in game.flowers){
+      var f = game.flowers[k];
+      if(f.gone) continue;
+      if(!f.watered && !f.wilted && now > f.spawnTs + 4200){
+        f.wilted = true;
+        if(f.el) f.el.classList.add("wilted");
+      }
+      if((f.wilted && now > f.spawnTs + 5000) || (f.watered && f.waterTs && now > f.waterTs + 1300)){
+        f.gone = true;
+        if(f.el && f.el.parentNode) f.el.parentNode.removeChild(f.el);
+      }
+    }
+    if(now >= game.endsTs && !game.over) finishGame();
+  }
+  function gameNames(){
+    var princeNick = myRole === "prince" ? myNick : game.partnerNick;
+    var roseNick = myRole === "rose" ? myNick : game.partnerNick;
+    return {prince:princeNick, rose:roseNick};
+  }
+  function finishGame(){
+    if(!game || game.over) return;
+    game.over = true;
+    clearInterval(game.tick);
+    var n = game.count, names = gameNames();
+    var end = document.getElementById("gameEnd");
+    if(n >= 10){
+      end.innerHTML = "澆滿了 — 你們一起澆了 " + n + " 朵玫瑰。<span class='q'>「你在玫瑰身上花的時間，才讓你的玫瑰變得獨一無二。」</span>";
+      addSystem("✦ " + names.prince + " 幫 " + names.rose + " 澆了 " + n + " 朵玫瑰 — 澆滿了");
+    } else {
+      end.innerHTML = "這次一起澆了 " + n + " 朵。沒關係，玫瑰會等你們下次再來。";
+      addSystem("✦ " + names.prince + " 幫 " + names.rose + " 澆了 " + n + " 朵玫瑰");
+    }
+    end.style.display = "";
+    document.getElementById("gameClock").textContent = "結束了";
+    document.getElementById("gameQuit").style.display = "none";
+    document.getElementById("gameClose").style.display = "";
+  }
+  function endGamePanel(msg){
+    if(!game) return;
+    game.over = true;
+    clearInterval(game.tick);
+    var end = document.getElementById("gameEnd");
+    end.textContent = msg;
+    end.style.display = "";
+    document.getElementById("gameQuit").style.display = "none";
+    document.getElementById("gameClose").style.display = "";
+  }
+  function closeGame(){
+    if(game) clearInterval(game.tick);
+    game = null;
+    gameModalEl().style.display = "none";
+  }
+  function initGameUI(){
+    var field = document.getElementById("gameField");
+    var quit = document.getElementById("gameQuit");
+    var close = document.getElementById("gameClose");
+    if(field) field.addEventListener("click", function(ev){
+      var t = ev.target;
+      while(t && t !== field && !t.getAttribute("data-hole")) t = t.parentNode;
+      if(t && t.getAttribute && t.getAttribute("data-hole") !== null && t.getAttribute("data-hole") !== undefined && t.classList.contains("mound")){
+        trySpawn(Number(t.getAttribute("data-hole")));
+      }
+    });
+    if(quit) quit.addEventListener("click", function(){
+      if(game && !game.over) publish({type:"game-abort", gid:game.gid});
+      closeGame();
+    });
+    if(close) close.addEventListener("click", closeGame);
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", initGameUI);
+  else initGameUI();
+
   /* ---------- Auto-rejoin after refresh ---------- */
   (function restoreSession(){
     var saved = loadSession();
@@ -897,6 +1198,19 @@
     <div class="letter-paper" id="readText"></div>
     <div class="m-row">
       <button type="button" class="m-send" id="readClose">收好這封信</button>
+    </div>
+  </div>
+</div>
+<div id="gameModal" class="modal" style="display:none">
+  <div class="modal-box game-box">
+    <h3>幫玫瑰澆水</h3>
+    <div class="m-sub" id="gameHint"></div>
+    <div class="game-bar"><span id="gameScore">已澆 0 / 10 朵</span><span id="gameClock">準備中…</span></div>
+    <div class="game-field" id="gameField"></div>
+    <div class="game-end" id="gameEnd" style="display:none"></div>
+    <div class="m-row">
+      <button type="button" class="m-cancel" id="gameQuit">結束遊戲</button>
+      <button type="button" class="m-send" id="gameClose" style="display:none">回到聊天室</button>
     </div>
   </div>
 </div>
