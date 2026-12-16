@@ -289,6 +289,26 @@
   .flower.watered{filter:drop-shadow(0 0 6px rgba(255,230,150,.95))}
   .flower.wilted{filter:grayscale(.8);opacity:.55;transform:translate(-50%,-92%) rotate(16deg)}
   @keyframes pop{from{scale:.3;opacity:0}to{scale:1;opacity:1}}
+  .game-field.sky{background:linear-gradient(180deg,#101a36 0%,#1d2f52 70%,#274a33 100%)}
+  .game-field.wheat{background:linear-gradient(180deg,#1d2f52 0%,#3d4a6e 45%,#7a5f24 46%,#96762c 100%)}
+  .game-controls{display:flex;gap:14px;justify-content:center;margin-top:12px}
+  .lane-btn{border:1.5px solid var(--line);background:var(--gold-soft);color:#232946;border-radius:12px;padding:12px 26px;font-size:1.05rem;font-weight:700;cursor:pointer;font-family:inherit}
+  .ent{position:absolute;transform:translate(-50%,-50%);font-size:30px;z-index:2;cursor:pointer;user-select:none;line-height:1}
+  .ent.meteor{cursor:default}
+  .plane{position:absolute;bottom:8px;transform:translateX(-50%);font-size:34px;transition:left .25s ease;z-index:3;line-height:1}
+  .shakefield{animation:shk2 .4s}
+  @keyframes shk2{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  .tuft{position:absolute;transform:translate(-50%,-50%);font-size:32px;cursor:pointer;z-index:2;line-height:1;user-select:none}
+  .tuft.shake{animation:shk .4s}
+  @keyframes shk{25%{transform:translate(-58%,-50%) rotate(-6deg)}75%{transform:translate(-42%,-50%) rotate(6deg)}}
+  .tuft.hint{filter:drop-shadow(0 0 9px rgba(255,215,90,.95))}
+  .riddle-panel{position:absolute;inset:0;padding:18px;display:flex;flex-direction:column;gap:10px;background:rgba(18,25,50,.92);color:#fdf6d8;z-index:5;overflow:auto;border-radius:14px}
+  .riddle-q{font-size:1rem;line-height:1.7;font-weight:700}
+  .riddle-opt{text-align:left;background:rgba(253,246,216,.1);border:1px solid rgba(253,246,216,.4);color:#fdf6d8;border-radius:11px;padding:11px 14px;font-size:.95rem;cursor:pointer;font-family:inherit}
+  .riddle-opt:hover{background:rgba(253,246,216,.22)}
+  .riddle-opt:disabled{opacity:.55;cursor:default}
+  .riddle-line{color:#ffd98a;line-height:1.7}
+  .pick-row{display:flex;gap:10px;flex-wrap:wrap}
   .game-end{margin-top:12px;line-height:1.8;font-size:.95rem;background:var(--gold-soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
   .game-end .q{display:block;margin-top:6px;color:#8a7420;font-size:.9rem}
 </style>
@@ -710,10 +730,10 @@
       if(game && m.gid === game.gid) applyGameAct(m);
     }
     else if(m.type === "game-abort"){
-      if(game && m.gid === game.gid && m.clientId !== clientId) endGamePanel("對方先結束了這場遊戲 — 沒關係，玫瑰會等你們下次再來。");
+      if(game && m.gid === game.gid && m.clientId !== clientId) endGamePanel("對方先結束了這場遊戲 — 沒關係，下次再一起玩。");
     }
     else if(m.type === "leave"){
-      if(game && m.clientId === game.partner) endGamePanel("對方離開了聊天室，遊戲先到這裡 — 玫瑰會等你們下次再來。");
+      if(game && m.clientId === game.partner) endGamePanel("對方離開了聊天室，遊戲先到這裡 — 下次再一起玩。");
       delete presence[m.clientId]; refreshOnline();
       if(m.clientId !== clientId) addSystem("✦ " + m.nickname + " 離開了聊天室");
     }
@@ -900,49 +920,66 @@
   }
 
 
-  /* ---------- Pair game: Water the Roses (prince x rose, trial) ---------- */
+  /* ---------- Pair games (the prince is the hub) ---------- */
   var gamePromptEl = document.getElementById("gamePrompt");
   var gameInboxEl = document.getElementById("gameInbox");
   function gameModalEl(){ return document.getElementById("gameModal"); }
   var game = null;               /* active game state */
-  var pendingInvite = null;      /* {gid, to} — I invited, waiting */
+  var pendingInvite = null;      /* {gid, to, game} — I invited, waiting */
   var incomingInvite = null;     /* invite I received */
   var acceptedGid = null;        /* invite I accepted, waiting for start */
   var inviteTimeout = null;
   var HOLES = [[16,32],[50,24],[84,34],[24,58],[56,52],[86,60],[16,84],[48,82],[78,86]];
   var BUD = '<svg viewBox="0 0 40 52" width="38" height="50"><path d="M20 52 V30" stroke="#3e7d44" stroke-width="3" fill="none"/><path d="M20 43 q-9 -1 -11 -10 q9 0 11 10" fill="#4c9956"/><path d="M20 38 q9 -1 11 -10 q-9 0 -11 10" fill="#57a862"/><circle cx="20" cy="19" r="10" fill="#c94f6d"/><path d="M12 15 a8.5 8.5 0 0 1 16 0 a8.5 8.5 0 0 1 -16 0" fill="#e2687e"/><circle cx="20" cy="17" r="4" fill="#f2a0ae"/></svg>';
   var BLOOM = '<svg viewBox="0 0 44 54" width="42" height="52"><path d="M22 54 V32" stroke="#3e7d44" stroke-width="3" fill="none"/><path d="M22 45 q-9 -1 -11 -10 q9 0 11 10" fill="#4c9956"/><path d="M22 40 q9 -1 11 -10 q-9 0 -11 10" fill="#57a862"/><circle cx="22" cy="20" r="13" fill="#d94f70"/><circle cx="13" cy="15" r="6.5" fill="#e2687e"/><circle cx="31" cy="15" r="6.5" fill="#e2687e"/><circle cx="22" cy="11" r="6.5" fill="#ef8296"/><circle cx="22" cy="20" r="5" fill="#f7b267"/><path d="M34 2 q3 5 0 8 q-3 -3 0 -8" fill="#7ec3e8"/></svg>';
-
-  function isWaterPair(myR, otherR){
-    return (myR === "prince" && otherR === "rose") || (myR === "rose" && otherR === "prince");
+  var GAMES = {
+    water:{name:"幫玫瑰澆水", secs:30, wait:"玫瑰會等你們"},
+    stars:{name:"環遊星球", secs:45, wait:"星星會等你們"},
+    seek:{name:"捉迷藏", secs:60, wait:"狐狸會等你們"},
+    riddle:{name:"蛇的謎語", secs:90, wait:"謎語會等你們"}
+  };
+  function pairGameId(myR, otherR){
+    if(myR !== "prince" && otherR !== "prince") return null;
+    var o = myR === "prince" ? otherR : myR;
+    if(o === "rose") return "water";
+    if(o === "pilot") return "stars";
+    if(o === "fox") return "seek";
+    if(o === "snake") return "riddle";
+    return null;
+  }
+  function roleNick(r){
+    if(myRole === r) return myNick;
+    if(game && game.partnerRole === r) return game.partnerNick;
+    return "對方";
   }
   function maybeGamePrompt(cid){
     var e = exch[cid];
     if(!e || e.n < 10 || e.gamePrompted || game || pendingInvite) return;
-    if(!isWaterPair(myRole, e.role)) return;
+    var gid2 = pairGameId(myRole, e.role);
+    if(!gid2) return;
     e.gamePrompted = true;
     gamePromptEl.innerHTML = "";
     var span = document.createElement("span");
     span.className = "lp-text";
-    span.textContent = "你和 " + e.nick + " 聊得正投緣 — 星球悄悄解鎖了一個小遊戲：『幫玫瑰澆水』。要邀請他一起玩嗎？";
+    span.textContent = "你和 " + e.nick + " 聊得正投緣 — 星球悄悄解鎖了一個小遊戲：『" + GAMES[gid2].name + "』。要邀請他一起玩嗎？";
     var yes = document.createElement("button");
     yes.className = "lp-yes"; yes.type = "button"; yes.textContent = "邀請他玩";
-    yes.addEventListener("click", function(){ sendGameInvite(cid); });
+    yes.addEventListener("click", function(){ sendGameInvite(cid, gid2); });
     var no = document.createElement("button");
     no.className = "lp-no"; no.type = "button"; no.textContent = "下次再說";
     no.addEventListener("click", function(){ gamePromptEl.style.display = "none"; });
     gamePromptEl.appendChild(span); gamePromptEl.appendChild(yes); gamePromptEl.appendChild(no);
     gamePromptEl.style.display = "flex";
   }
-  function sendGameInvite(cid){
+  function sendGameInvite(cid, gameId){
     var e = exch[cid]; if(!e) return;
     var gid = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
-    pendingInvite = {gid:gid, to:cid};
-    publish({type:"game-invite", game:"water", to:cid, gid:gid});
+    pendingInvite = {gid:gid, to:cid, game:gameId};
+    publish({type:"game-invite", game:gameId, to:cid, gid:gid});
     gamePromptEl.innerHTML = "";
     var span = document.createElement("span");
     span.className = "lp-text";
-    span.textContent = "已邀請 " + e.nick + " 一起玩『幫玫瑰澆水』，等他點頭…";
+    span.textContent = "已邀請 " + e.nick + " 一起玩『" + GAMES[gameId].name + "』，等他點頭…";
     var cancel = document.createElement("button");
     cancel.className = "lp-no"; cancel.type = "button"; cancel.textContent = "取消邀請";
     cancel.addEventListener("click", function(){
@@ -959,11 +996,12 @@
   }
   function showGameInvite(m){
     if(game || pendingInvite) return;
-    incomingInvite = {gid:m.gid, from:m.clientId, nick:m.nickname, role:m.role};
+    var gId = GAMES[m.game] ? m.game : "water";
+    incomingInvite = {gid:m.gid, from:m.clientId, nick:m.nickname, role:m.role, game:gId};
     gameInboxEl.innerHTML = "";
     var span = document.createElement("span");
     span.className = "lp-text";
-    span.textContent = m.nickname + " 邀請你一起玩『幫玫瑰澆水』 — 一段只屬於你們兩個的小小相遇。";
+    span.textContent = m.nickname + " 邀請你一起玩『" + GAMES[gId].name + "』 — 一段只屬於你們兩個的小小相遇。";
     var yes = document.createElement("button");
     yes.className = "lp-yes"; yes.type = "button"; yes.textContent = "一起玩";
     yes.addEventListener("click", function(){
@@ -987,56 +1025,132 @@
   function onGameAccept(m){
     if(!pendingInvite || m.gid !== pendingInvite.gid) return;
     clearTimeout(inviteTimeout);
-    var partner = pendingInvite.to; pendingInvite = null;
+    var partner = pendingInvite.to; var gameId = pendingInvite.game || "water"; pendingInvite = null;
     gamePromptEl.style.display = "none";
     var startTs = Date.now() + 1800;
-    publish({type:"game-start", to:partner, gid:m.gid, startTs:startTs});
-    openGame(partner, m.gid, startTs);
+    publish({type:"game-start", to:partner, gid:m.gid, startTs:startTs, game:gameId});
+    openGame(partner, m.gid, startTs, gameId);
   }
   function onGameDecline(m){
     if(!pendingInvite || m.gid !== pendingInvite.gid) return;
-    clearTimeout(inviteTimeout); pendingInvite = null;
+    clearTimeout(inviteTimeout);
+    var w = GAMES[pendingInvite.game] ? GAMES[pendingInvite.game].wait : "下次再一起玩";
+    pendingInvite = null;
     gamePromptEl.style.display = "none";
-    addSystem("✦ " + m.nickname + " 這次先不要玩 — 沒關係，玫瑰會等你們。");
+    addSystem("✦ " + m.nickname + " 這次先不要玩 — 沒關係，" + w + "。");
   }
   function onGameStart(m){
     if(!acceptedGid || m.gid !== acceptedGid) return;
     acceptedGid = null;
-    openGame(m.clientId, m.gid, m.startTs || Date.now());
+    openGame(m.clientId, m.gid, m.startTs || Date.now(), GAMES[m.game] ? m.game : "water");
   }
-  function openGame(partnerId, gid, startTs){
+  function openGame(partnerId, gid, startTs, gameId){
     var e = exch[partnerId];
     game = {
-      gid:gid, partner:partnerId,
-      partnerNick: e ? e.nick : "對方", partnerRole: e ? e.role : (myRole === "prince" ? "rose" : "prince"),
-      startTs:startTs, endsTs:startTs + 30000,
-      flowers:{}, count:0, seq:0, over:false, tick:null
+      kind:gameId, gid:gid, partner:partnerId,
+      partnerNick: e ? e.nick : "對方", partnerRole: e ? e.role : "",
+      startTs:startTs, endsTs:startTs + GAMES[gameId].secs * 1000,
+      over:false, tick:null, count:0, seq:0
     };
-    var hint = document.getElementById("gameHint");
-    hint.textContent = myRole === "rose"
-      ? "你是玫瑰：點一點土丘，喚醒你的玫瑰冒出頭 — 小王子會來幫你澆水。一次最多三朵喔。"
-      : "你是小王子：玫瑰冒出頭的時候點它，幫它澆水 — 別讓它等到枯萎。30 秒內一起澆滿 10 朵。";
-    document.getElementById("gameScore").textContent = "已澆 0 / 10 朵";
-    document.getElementById("gameClock").textContent = "準備中…";
+    document.getElementById("gameTitle").textContent = GAMES[gameId].name;
     document.getElementById("gameEnd").style.display = "none";
     document.getElementById("gameQuit").style.display = "";
     document.getElementById("gameClose").style.display = "none";
+    document.getElementById("gameClock").textContent = "準備中…";
+    var controls = document.getElementById("gameControls");
+    controls.innerHTML = ""; controls.style.display = "none";
     var field = document.getElementById("gameField");
     field.innerHTML = "";
-    HOLES.forEach(function(h, i){
-      var d = document.createElement("div");
-      d.className = "mound"; d.style.left = h[0] + "%"; d.style.top = h[1] + "%";
-      d.setAttribute("data-hole", i);
-      field.appendChild(d);
-    });
+    field.className = "game-field" + (gameId === "stars" ? " sky" : gameId === "seek" ? " wheat" : "");
+    if(gameId === "water") openWater(field);
+    else if(gameId === "stars") openStars(field);
+    else if(gameId === "seek") openSeek(field);
+    else if(gameId === "riddle") openRiddle(field);
     gameModalEl().style.display = "flex";
-    game.tick = setInterval(gameTick, 200);
+    game.tick = setInterval(gameTick, 150);
     gameTick();
   }
   function gameRunning(){
     if(!game || game.over) return false;
     var now = Date.now();
     return now >= game.startTs && now < game.endsTs;
+  }
+  function gameTick(){
+    if(!game) return;
+    var now = Date.now();
+    var clock = document.getElementById("gameClock");
+    if(now < game.startTs) clock.textContent = "準備中…";
+    else if(now < game.endsTs) clock.textContent = "剩 " + Math.ceil((game.endsTs - now) / 1000) + " 秒";
+    if(game.kind === "water") tickWater(now);
+    else if(game.kind === "stars") tickStars(now);
+    else if(game.kind === "seek") tickSeek(now);
+    else if(game.kind === "riddle") tickRiddle(now);
+    if(now >= game.endsTs && !game.over) finishGame();
+  }
+  function applyGameAct(m){
+    if(!game || game.over) return;
+    if(game.kind === "water") actWater(m);
+    else if(game.kind === "stars") actStars(m);
+    else if(game.kind === "seek") actSeek(m);
+    else if(game.kind === "riddle") actRiddle(m);
+  }
+  function finishGame(){
+    if(!game || game.over) return;
+    game.over = true;
+    clearInterval(game.tick);
+    var r = game.kind === "water" ? finishWater()
+      : game.kind === "stars" ? finishStars()
+      : game.kind === "seek" ? finishSeek() : finishRiddle();
+    var end = document.getElementById("gameEnd");
+    end.innerHTML = r.html;
+    end.style.display = "";
+    if(r.note) addSystem(r.note);
+    document.getElementById("gameClock").textContent = "結束了";
+    document.getElementById("gameQuit").style.display = "none";
+    document.getElementById("gameClose").style.display = "";
+    var c = document.getElementById("gameControls"); if(c) c.style.display = "none";
+  }
+  function endGamePanel(msg){
+    if(!game) return;
+    game.over = true;
+    clearInterval(game.tick);
+    var end = document.getElementById("gameEnd");
+    end.textContent = msg;
+    end.style.display = "";
+    document.getElementById("gameQuit").style.display = "none";
+    document.getElementById("gameClose").style.display = "";
+    var c = document.getElementById("gameControls"); if(c) c.style.display = "none";
+  }
+  function closeGame(){
+    if(game) clearInterval(game.tick);
+    game = null;
+    gameModalEl().style.display = "none";
+  }
+  function initGameUI(){
+    var quit = document.getElementById("gameQuit");
+    var close = document.getElementById("gameClose");
+    if(quit) quit.addEventListener("click", function(){
+      if(game && !game.over) publish({type:"game-abort", gid:game.gid});
+      closeGame();
+    });
+    if(close) close.addEventListener("click", closeGame);
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", initGameUI);
+  else initGameUI();
+
+  /* ----- Game 1: prince x rose — Water the Roses ----- */
+  function openWater(field){
+    game.flowers = {};
+    document.getElementById("gameHint").textContent = myRole === "rose"
+      ? "你是玫瑰：點一點土丘，喚醒你的玫瑰冒出頭 — 小王子會來幫你澆水。一次最多三朵喔。"
+      : "你是小王子：玫瑰冒出頭的時候點它，幫它澆水 — 別讓它等到枯萎。30 秒內一起澆滿 10 朵。";
+    document.getElementById("gameScore").textContent = "已澆 0 / 10 朵";
+    HOLES.forEach(function(h, i){
+      var d = document.createElement("div");
+      d.className = "mound"; d.style.left = h[0] + "%"; d.style.top = h[1] + "%";
+      (function(hole){ d.addEventListener("click", function(){ trySpawn(hole); }); })(i);
+      field.appendChild(d);
+    });
   }
   function aliveCount(){
     var n = 0;
@@ -1060,8 +1174,7 @@
     if(!f || f.watered || f.wilted) return;
     publish({type:"game-act", gid:game.gid, act:"water", fid:fid, ts:Date.now()});
   }
-  function applyGameAct(m){
-    if(!game || game.over) return;
+  function actWater(m){
     var field = document.getElementById("gameField");
     if(m.act === "spawn"){
       if(game.flowers[m.fid]) return;
@@ -1083,12 +1196,7 @@
       document.getElementById("gameScore").textContent = "已澆 " + game.count + " / 10 朵";
     }
   }
-  function gameTick(){
-    if(!game) return;
-    var now = Date.now();
-    var clock = document.getElementById("gameClock");
-    if(now < game.startTs) clock.textContent = "準備中…";
-    else if(now < game.endsTs) clock.textContent = "剩 " + Math.ceil((game.endsTs - now) / 1000) + " 秒";
+  function tickWater(now){
     for(var k in game.flowers){
       var f = game.flowers[k];
       if(f.gone) continue;
@@ -1101,65 +1209,280 @@
         if(f.el && f.el.parentNode) f.el.parentNode.removeChild(f.el);
       }
     }
-    if(now >= game.endsTs && !game.over) finishGame();
   }
-  function gameNames(){
-    var princeNick = myRole === "prince" ? myNick : game.partnerNick;
-    var roseNick = myRole === "rose" ? myNick : game.partnerNick;
-    return {prince:princeNick, rose:roseNick};
+  function finishWater(){
+    var n = game.count;
+    if(n >= 10) return { html:"澆滿了 — 你們一起澆了 " + n + " 朵玫瑰。<span class='q'>「你在玫瑰身上花的時間，才讓你的玫瑰變得獨一無二。」</span>", note:"✦ " + roleNick("prince") + " 幫 " + roleNick("rose") + " 澆了 " + n + " 朵玫瑰 — 澆滿了" };
+    return { html:"這次一起澆了 " + n + " 朵。沒關係，玫瑰會等你們下次再來。", note:"✦ " + roleNick("prince") + " 幫 " + roleNick("rose") + " 澆了 " + n + " 朵玫瑰" };
   }
-  function finishGame(){
-    if(!game || game.over) return;
-    game.over = true;
-    clearInterval(game.tick);
-    var n = game.count, names = gameNames();
-    var end = document.getElementById("gameEnd");
-    if(n >= 10){
-      end.innerHTML = "澆滿了 — 你們一起澆了 " + n + " 朵玫瑰。<span class='q'>「你在玫瑰身上花的時間，才讓你的玫瑰變得獨一無二。」</span>";
-      addSystem("✦ " + names.prince + " 幫 " + names.rose + " 澆了 " + n + " 朵玫瑰 — 澆滿了");
-    } else {
-      end.innerHTML = "這次一起澆了 " + n + " 朵。沒關係，玫瑰會等你們下次再來。";
-      addSystem("✦ " + names.prince + " 幫 " + names.rose + " 澆了 " + n + " 朵玫瑰");
+
+  /* ----- Game 2: prince x pilot — Tour the Planets ----- */
+  function gidSeed(gid){ var h = 7; for(var i = 0; i < gid.length; i++){ h = (Math.imul(h, 31) + gid.charCodeAt(i)) | 0; } return h; }
+  function rng32(seed){ var s = seed | 0; return function(){ s = s + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var LANE_X = [18, 50, 82];
+  var FALL_MS = 3000;
+  function openStars(field){
+    game.planeLane = 1; game.dodged = 0; game.ents = {}; game.evs = [];
+    var rnd = rng32(gidSeed(game.gid));
+    var t = game.startTs + 1200; var i = 0;
+    while(t < game.endsTs - 2600){
+      game.evs.push({id:"e" + (i++), type: rnd() < 0.45 ? "star" : "meteor", lane: Math.floor(rnd() * 3), at:t, spawned:false, done:false, el:null});
+      t += 1150 + Math.floor(rnd() * 550);
     }
-    end.style.display = "";
-    document.getElementById("gameClock").textContent = "結束了";
-    document.getElementById("gameQuit").style.display = "none";
-    document.getElementById("gameClose").style.display = "";
+    var plane = document.createElement("div");
+    plane.className = "plane"; plane.textContent = "✈️";
+    plane.style.left = LANE_X[1] + "%";
+    field.appendChild(plane);
+    game.planeEl = plane;
+    document.getElementById("gameHint").textContent = myRole === "pilot"
+      ? "你是飛行員：用下面的 ◀ ▶ 開飛機 — 躲開隕石，把飛機對準星星掉下來的航道。"
+      : "你是小王子：星星掉下來的時候點它，把它收進口袋 — 隕石來了要靠飛行員閃躲。";
+    document.getElementById("gameScore").textContent = "星星 0 / 8 · 躲過隕石 0";
+    if(myRole === "pilot"){
+      var c = document.getElementById("gameControls");
+      var bL = document.createElement("button"); bL.type = "button"; bL.className = "lane-btn"; bL.textContent = "◀ 左";
+      var bR = document.createElement("button"); bR.type = "button"; bR.className = "lane-btn"; bR.textContent = "右 ▶";
+      bL.addEventListener("click", function(){ tryLane(game.planeLane - 1); });
+      bR.addEventListener("click", function(){ tryLane(game.planeLane + 1); });
+      c.appendChild(bL); c.appendChild(bR);
+      c.style.display = "flex";
+    }
   }
-  function endGamePanel(msg){
-    if(!game) return;
-    game.over = true;
-    clearInterval(game.tick);
-    var end = document.getElementById("gameEnd");
-    end.textContent = msg;
-    end.style.display = "";
-    document.getElementById("gameQuit").style.display = "none";
-    document.getElementById("gameClose").style.display = "";
+  function tryLane(lane){
+    if(!gameRunning() || myRole !== "pilot") return;
+    lane = Math.max(0, Math.min(2, lane));
+    if(lane === game.planeLane) return;
+    publish({type:"game-act", gid:game.gid, act:"lane", lane:lane, ts:Date.now()});
   }
-  function closeGame(){
-    if(game) clearInterval(game.tick);
-    game = null;
-    gameModalEl().style.display = "none";
+  function updateStarsScore(){
+    document.getElementById("gameScore").textContent = "星星 " + game.count + " / 8 · 躲過隕石 " + game.dodged;
   }
-  function initGameUI(){
-    var field = document.getElementById("gameField");
-    var quit = document.getElementById("gameQuit");
-    var close = document.getElementById("gameClose");
-    if(field) field.addEventListener("click", function(ev){
-      var t = ev.target;
-      while(t && t !== field && !t.getAttribute("data-hole")) t = t.parentNode;
-      if(t && t.getAttribute && t.getAttribute("data-hole") !== null && t.getAttribute("data-hole") !== undefined && t.classList.contains("mound")){
-        trySpawn(Number(t.getAttribute("data-hole")));
+  function actStars(m){
+    if(m.act === "lane"){
+      game.planeLane = Math.max(0, Math.min(2, m.lane | 0));
+      if(game.planeEl) game.planeEl.style.left = LANE_X[game.planeLane] + "%";
+    }
+    else if(m.act === "collect"){
+      var e = game.ents[m.eid];
+      if(!e || e.done) return;
+      e.done = true;
+      game.count++;
+      if(e.el){
+        e.el.textContent = "✨"; e.el.style.pointerEvents = "none";
+        (function(el){ setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 350); })(e.el);
       }
-    });
-    if(quit) quit.addEventListener("click", function(){
-      if(game && !game.over) publish({type:"game-abort", gid:game.gid});
-      closeGame();
-    });
-    if(close) close.addEventListener("click", closeGame);
+      updateStarsScore();
+    }
   }
-  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", initGameUI);
-  else initGameUI();
+  function tickStars(now){
+    if(!game.evs) return;
+    var field = document.getElementById("gameField");
+    game.evs.forEach(function(e){
+      if(e.done) return;
+      if(!e.spawned){
+        if(now < e.at || now < game.startTs) return;
+        e.spawned = true;
+        var d = document.createElement("div");
+        d.className = "ent" + (e.type === "meteor" ? " meteor" : "");
+        d.textContent = e.type === "star" ? "⭐" : "☄️";
+        d.style.left = LANE_X[e.lane] + "%"; d.style.top = "-6%";
+        if(e.type === "star"){
+          (function(eid){ d.addEventListener("click", function(){
+            if(!gameRunning() || myRole !== "prince") return;
+            publish({type:"game-act", gid:game.gid, act:"collect", eid:eid, ts:Date.now()});
+          }); })(e.id);
+        }
+        field.appendChild(d);
+        e.el = d; game.ents[e.id] = e;
+      }
+      var p = (now - e.at) / FALL_MS;
+      if(p >= 1){
+        e.done = true;
+        if(e.el && e.el.parentNode) e.el.parentNode.removeChild(e.el);
+        if(e.type === "meteor"){
+          if(game.planeLane === e.lane){
+            field.classList.remove("shakefield"); void field.offsetWidth; field.classList.add("shakefield");
+          } else { game.dodged++; updateStarsScore(); }
+        }
+        return;
+      }
+      if(e.el) e.el.style.top = (-6 + p * 88) + "%";
+    });
+  }
+  function finishStars(){
+    var n = game.count, d = game.dodged;
+    if(n >= 8) return { html:"收集到了 — 你們一起收下 " + n + " 顆星星、躲過 " + d + " 顆隕石。<span class='q'>「抬頭看看星星吧 — 有一顆上面，住著你的朋友。」</span>", note:"✦ " + roleNick("prince") + " 和 " + roleNick("pilot") + " 一起收集了 " + n + " 顆星星 — 環遊星球完成了" };
+    return { html:"這次收集了 " + n + " 顆星星、躲過 " + d + " 顆隕石。沒關係，星星會等你們下次再來。", note:"✦ " + roleNick("prince") + " 和 " + roleNick("pilot") + " 一起收集了 " + n + " 顆星星" };
+  }
+
+  /* ----- Game 3: prince x fox — Hide and Seek / Taming ----- */
+  function openSeek(field){
+    game.hideSpot = null; game.misses = 0; game.revealUntil = 0; game.tufts = [];
+    HOLES.forEach(function(h, i){
+      var d = document.createElement("div");
+      d.className = "tuft"; d.textContent = "🌾";
+      d.style.left = h[0] + "%"; d.style.top = h[1] + "%";
+      (function(spot){ d.addEventListener("click", function(){ onTuftTap(spot); }); })(i);
+      field.appendChild(d);
+      game.tufts.push(d);
+    });
+    document.getElementById("gameHint").textContent = myRole === "fox"
+      ? "你是狐狸：點一叢麥草躲起來，等小王子來找你 — 被找到 3 次，馴養就完成了。"
+      : "你是小王子：點一點麥草叢，找出躲起來的狐狸 — 找到 3 次，馴養就完成了。";
+    document.getElementById("gameScore").textContent = "馴養 0 / 3 次";
+  }
+  function onTuftTap(spot){
+    if(!gameRunning()) return;
+    if(myRole === "fox"){
+      if(game.hideSpot !== null || Date.now() < game.revealUntil) return;
+      publish({type:"game-act", gid:game.gid, act:"hide", spot:spot, ts:Date.now()});
+    } else if(myRole === "prince"){
+      if(game.hideSpot === null || Date.now() < game.revealUntil) return;
+      publish({type:"game-act", gid:game.gid, act:"seek", spot:spot, ts:Date.now()});
+    }
+  }
+  function actSeek(m){
+    if(m.act === "hide"){
+      game.hideSpot = m.spot; game.misses = 0;
+    }
+    else if(m.act === "seek"){
+      if(game.hideSpot === null) return;
+      var t = game.tufts[m.spot];
+      if(m.spot === game.hideSpot){
+        game.count++;
+        game.hideSpot = null;
+        game.revealUntil = Date.now() + 1600;
+        if(t){ t.classList.add("found"); t.textContent = "🦊"; }
+        document.getElementById("gameScore").textContent = "馴養 " + game.count + " / 3 次";
+      } else {
+        game.misses++;
+        if(t){ t.classList.remove("shake"); void t.offsetWidth; t.classList.add("shake"); }
+        if(game.misses >= 3 && game.hideSpot !== null){
+          game.misses = 0;
+          var ht = game.tufts[game.hideSpot];
+          if(ht){ ht.classList.add("hint"); (function(el){ setTimeout(function(){ el.classList.remove("hint"); }, 2200); })(ht); }
+        }
+      }
+    }
+  }
+  function tickSeek(now){
+    if(game.revealUntil && now > game.revealUntil){
+      game.revealUntil = 0;
+      game.tufts.forEach(function(t){
+        if(t.classList.contains("found")){ t.classList.remove("found"); t.textContent = "🌾"; }
+      });
+    }
+    if(game.count >= 3 && !game.over) finishGame();
+  }
+  function finishSeek(){
+    var n = game.count;
+    if(n >= 3) return { html:"馴養完成了 — 小王子找到了狐狸 " + n + " 次。<span class='q'>「馴養，就是建立連結。」</span>", note:"✦ " + roleNick("prince") + " 找到了 " + roleNick("fox") + " " + n + " 次 — 馴養完成了" };
+    return { html:"這次找到了 " + n + " 次。沒關係，狐狸會等你們下次再來。", note:"✦ " + roleNick("prince") + " 找到了 " + roleNick("fox") + " " + n + " 次" };
+  }
+
+  /* ----- Game 4: prince x snake — The Snake's Riddles ----- */
+  var RIDDLES = [
+    {t:"帽子", q:"小王子給大人看的第一幅畫：一頂帽子裡，其實藏著什麼？", opts:["一隻吞了大象的蟒蛇","一隻睡覺的兔子","一顆小星星"], a:0, line:"……你看懂了那幅畫。"},
+    {t:"馴養", q:"狐狸說，「馴養」的意思是什麼？", opts:["把動物養得胖胖的","建立連結","教牠學會說話"], a:1, line:"……連結，是看不見的繩子。"},
+    {t:"沙漠", q:"沙漠之所以美麗，是因為它在某個地方……", opts:["藏著黃金","藏著一口井","藏著一座城"], a:1, line:"……你聽見了沙漠的心跳。"},
+    {t:"玫瑰的刺", q:"玫瑰用來保護自己的刺，一共有幾根？", opts:["三根","七根","四根"], a:2, line:"……四根，不多也不少。"},
+    {t:"麥田", q:"狐狸說，看見金色的麥田時，他會想起什麼？", opts:["小王子的金色頭髮","夕陽的顏色","麵包的香味"], a:0, line:"……麥子從此有了意義。"},
+    {t:"眼睛", q:"蛇說：真正重要的東西，要用什麼才看得見？", opts:["用望遠鏡","用眼睛仔細看","用心"], a:2, line:"……你已經會用心看了。"}
+  ];
+  function openRiddle(field){
+    var rnd = rng32(gidSeed(game.gid) ^ 0x9e37);
+    var order = [0,1,2,3,4,5];
+    for(var i = order.length - 1; i > 0; i--){ var j = Math.floor(rnd() * (i + 1)); var tmp = order[i]; order[i] = order[j]; order[j] = tmp; }
+    game.rOrder = order; game.round = 0; game.rState = "pick"; game.rIdx = null; game.rAnswer = null; game.nextAt = 0;
+    document.getElementById("gameHint").textContent = myRole === "snake"
+      ? "你是蛇：每一回合從兩張牌裡挑一則謎語，考考小王子 — 一起解開 3 則。"
+      : "你是小王子：蛇會出一則謎語，三選一回答他 — 一起解開 3 則。";
+    document.getElementById("gameScore").textContent = "答對 0 / 3 題";
+    renderRiddle(field);
+  }
+  function renderRiddle(field){
+    field = field || document.getElementById("gameField");
+    var old = field.querySelector(".riddle-panel");
+    if(old) old.parentNode.removeChild(old);
+    var p = document.createElement("div");
+    p.className = "riddle-panel";
+    if(game.rState === "pick"){
+      if(myRole === "snake"){
+        var h = document.createElement("div"); h.className = "riddle-q"; h.textContent = "挑一則謎語，考考小王子：";
+        p.appendChild(h);
+        var row = document.createElement("div"); row.className = "pick-row";
+        [game.rOrder[game.round * 2], game.rOrder[game.round * 2 + 1]].forEach(function(idx){
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "riddle-opt"; b.textContent = "謎語 · " + RIDDLES[idx].t;
+          b.addEventListener("click", function(){
+            if(gameRunning() && game.rState === "pick") publish({type:"game-act", gid:game.gid, act:"pose", idx:idx, ts:Date.now()});
+          });
+          row.appendChild(b);
+        });
+        p.appendChild(row);
+      } else {
+        p.innerHTML = "<div class='riddle-q'>蛇正在把謎語慢慢捲起來……</div>";
+      }
+    }
+    else if(game.rState === "ask"){
+      var r = RIDDLES[game.rIdx];
+      var q = document.createElement("div"); q.className = "riddle-q"; q.textContent = "蛇的謎語：" + r.q;
+      p.appendChild(q);
+      r.opts.forEach(function(o, i){
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "riddle-opt"; b.textContent = o;
+        if(myRole === "prince"){
+          b.addEventListener("click", function(){
+            if(gameRunning() && game.rState === "ask") publish({type:"game-act", gid:game.gid, act:"answer", choice:i, ts:Date.now()});
+          });
+        } else b.disabled = true;
+        p.appendChild(b);
+      });
+      if(myRole === "snake"){
+        var w = document.createElement("div"); w.className = "riddle-line"; w.textContent = "（等小王子回答……）";
+        p.appendChild(w);
+      }
+    }
+    else if(game.rState === "reveal"){
+      var r2 = RIDDLES[game.rIdx];
+      var ok = game.rAnswer === r2.a;
+      p.innerHTML = "<div class='riddle-q'>" + (ok ? "答對了。" : "不是這一顆星。") + "</div>"
+        + "<div class='riddle-line'>蛇說：「" + (ok ? r2.line : "……") + "」</div>"
+        + "<div class='riddle-line'>答案是：" + r2.opts[r2.a] + "</div>";
+    }
+    field.appendChild(p);
+  }
+  function actRiddle(m){
+    if(m.act === "pose"){
+      game.rIdx = m.idx; game.rState = "ask"; game.rAnswer = null;
+      renderRiddle();
+    }
+    else if(m.act === "answer"){
+      if(game.rState !== "ask") return;
+      game.rAnswer = m.choice;
+      var r = RIDDLES[game.rIdx];
+      if(m.choice === r.a){
+        game.count++;
+        document.getElementById("gameScore").textContent = "答對 " + game.count + " / 3 題";
+      }
+      game.rState = "reveal"; game.nextAt = Date.now() + 3200;
+      renderRiddle();
+    }
+  }
+  function tickRiddle(now){
+    if(game.rState === "reveal" && game.nextAt && now >= game.nextAt){
+      game.nextAt = 0;
+      game.round++;
+      if(game.round >= 3){ finishGame(); return; }
+      game.rState = "pick"; game.rIdx = null;
+      renderRiddle();
+    }
+  }
+  function finishRiddle(){
+    var n = game.count;
+    if(n >= 3) return { html:"三則謎語都解開了。<span class='q'>「真正重要的東西，用眼睛是看不見的。」</span>", note:"✦ " + roleNick("snake") + " 和 " + roleNick("prince") + " 一起解開了 " + n + " 道謎語 — 全部解開了" };
+    return { html:"這次解開了 " + n + " 道謎語。沒關係，謎語會等你們下次再來。", note:"✦ " + roleNick("snake") + " 和 " + roleNick("prince") + " 一起解開了 " + n + " 道謎語" };
+  }
 
   /* ---------- Auto-rejoin after refresh ---------- */
   (function restoreSession(){
@@ -1203,10 +1526,11 @@
 </div>
 <div id="gameModal" class="modal" style="display:none">
   <div class="modal-box game-box">
-    <h3>幫玫瑰澆水</h3>
+    <h3 id="gameTitle">幫玫瑰澆水</h3>
     <div class="m-sub" id="gameHint"></div>
     <div class="game-bar"><span id="gameScore">已澆 0 / 10 朵</span><span id="gameClock">準備中…</span></div>
     <div class="game-field" id="gameField"></div>
+    <div class="game-controls" id="gameControls" style="display:none"></div>
     <div class="game-end" id="gameEnd" style="display:none"></div>
     <div class="m-row">
       <button type="button" class="m-cancel" id="gameQuit">結束遊戲</button>
