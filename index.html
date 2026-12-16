@@ -757,6 +757,7 @@
       return;
     }
     var gotConnect = false;
+    var myClient = client;
     client.on("connect", function(){
       gotConnect = true; connected = true; joined = true;
       setStatus("on","已連線 · 可以聊天了");
@@ -771,10 +772,18 @@
     client.on("reconnect", function(){ connected = false; setStatus("","重新連線中…"); });
     client.on("offline", function(){ connected = false; setStatus("off","已離線，等待重連…"); });
     client.on("close", function(){
+      if(myClient !== client) return;
       connected = false;
       if(!gotConnect && brokerIdx < BROKERS.length - 1){ tryNextBroker(); }
+      else if(gotConnect && brokerIdx > 0){
+        /* On the fallback relay: drift back to the primary so everyone gathers on the same server */
+        brokerIdx = 0;
+        try { client.end(true); } catch(e){}
+        setTimeout(function(){ if(!connected) connectBroker(); }, 1500);
+      }
     });
     client.on("error", function(){
+      if(myClient !== client) return;
       if(!gotConnect && brokerIdx < BROKERS.length - 1){ try { client.end(true); } catch(e){} tryNextBroker(); }
     });
     client.on("message", function(t, buf){ handleMessage(buf.toString()); });
