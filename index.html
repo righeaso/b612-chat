@@ -280,6 +280,22 @@
   .result-hero .rdesc{font-size:.85rem;color:var(--ink-soft)}
   .result-why{margin-top:10px;line-height:1.8;color:var(--ink);background:var(--gold-soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:.93rem;text-align:left}
   .result-echo{margin-top:12px;line-height:1.9;color:var(--ink-soft);font-size:.9rem;text-align:left;padding:0 4px}
+  .result-full{line-height:1.9;color:var(--ink);background:var(--gold-soft);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:.95rem;text-align:left}
+  .result-full .enter-btn{margin-top:12px}
+  #onlinePill{cursor:pointer}
+  .member-panel{display:none;border-bottom:1px solid var(--line);padding:10px 14px;flex-wrap:wrap;gap:8px;align-items:center}
+  .member-panel.open{display:flex}
+  .member-chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--gold-soft);border-radius:999px;padding:4px 12px 4px 5px;font-size:.84rem;color:var(--ink);cursor:pointer;font-family:inherit}
+  .member-chip .mc-avatar{width:26px;height:26px;border-radius:50%;overflow:hidden;flex:none}
+  .member-chip .mc-avatar svg{width:100%;height:100%;display:block}
+  .member-chip.me{cursor:default;opacity:.8}
+  .member-chip .mc-role{color:var(--ink-soft);font-size:.76rem}
+  .member-none{color:var(--ink-soft);font-size:.82rem}
+  .msg.mention .bubble{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold-soft)}
+  .msg .bubble .at{color:var(--gold);font-weight:700}
+  .game-rematch{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .game-rematch:empty{display:none}
+  .gr-text,.gr-status{font-size:.9rem;color:var(--ink-soft)}
   .result-note{margin-top:10px;font-size:.85rem;color:var(--ink-soft);line-height:1.7}
 
   .game-box{max-width:560px}
@@ -350,7 +366,7 @@
   <div class="card" id="resultCard" style="display:none">
     <h2>第三步 · 這是星球給你的角色</h2>
     <div id="resultBody"></div>
-    <div style="margin-top:14px">
+    <div id="nickRow" style="margin-top:14px">
       <label class="flabel" for="nickInput">你的暱名</label>
       <input type="text" id="nickInput" maxlength="16" placeholder="例如：星星收集家" autocomplete="off" />
     </div>
@@ -378,6 +394,7 @@
     <a class="leave-btn diary-mini" href="https://paper-glimmer.vercel.app/" target="_blank" rel="noopener">寫日記</a>
     <button class="leave-btn" id="leaveBtn">離開聊天室</button>
   </div>
+  <div id="memberPanel" class="member-panel"></div>
   <div id="messages" aria-live="polite"></div>
   <div id="letterPrompt" class="letter-prompt" style="display:none"></div>
   <div id="letterInbox" class="letter-prompt" style="display:none"></div>
@@ -574,12 +591,28 @@
       });
       var top = ranked[0], pick = null, roomFull = false;
       for(var i = 0; i < ranked.length; i++){ if(!taken[ranked[i]]){ pick = ranked[i]; break; } }
-      if(!pick){ pick = top; roomFull = true; }
+      if(!pick){ roomFull = true; }
+      if(roomFull){
+        assignedRole = null;
+        resultBody.innerHTML =
+          '<div class="result-full">✦ 這顆星球已經住滿了 — 小王子、玫瑰、狐狸、蛇和飛行員都到齊了。每位居民都是獨一無二的，所以一間房間最多五個人。<br>換一個房間代碼，再開一顆屬於你的星球吧。' +
+          '<button type="button" class="enter-btn" id="fullBackBtn">← 回去換房間代碼</button></div>';
+        quizCard.style.display = "none";
+        resultCard.style.display = "";
+        document.getElementById("nickRow").style.display = "none";
+        enterBtn.style.display = "none";
+        document.getElementById("fullBackBtn").addEventListener("click", function(){
+          resultCard.style.display = "none";
+          document.getElementById("nickRow").style.display = "";
+          enterBtn.style.display = "";
+          roomCard.style.display = "";
+        });
+        return;
+      }
       assignedRole = pick;
       var r = AVATARS[pick];
       var note = "";
-      if(roomFull) note = '<div class="result-note">這個房間的五位居民都到齊了，星球破例讓你用最像你的角色進去 — 偶爾，星球上也會有兩朵一樣的花。</div>';
-      else if(pick !== top) note = '<div class="result-note">這顆星球已經有一位「' + esc(AVATARS[top].name) + '」了 — 每位居民都是獨一無二的，所以星球把另一個也很像你的角色交給你。</div>';
+      if(pick !== top) note = '<div class="result-note">這顆星球已經有一位「' + esc(AVATARS[top].name) + '」了 — 每位居民都是獨一無二的，所以星球把另一個也很像你的角色交給你。</div>';
       var echo = "";
       if(quizPicked.length){
         echo = '<div class="result-echo">你剛才說的話，星球都收好了 — ' +
@@ -661,11 +694,19 @@
     var mine = m.clientId === clientId;
     var div = document.createElement("div");
     div.className = "msg " + (mine ? "mine" : "other");
+    var rawText = m.text || "";
+    if(!mine && myNick && rawText.indexOf("@" + myNick) >= 0) div.classList.add("mention");
+    var textHtml = esc(rawText);
+    var knownNicks = Object.keys(roster).map(function(id){ return roster[id].nick; });
+    if(myNick) knownNicks.push(myNick);
+    knownNicks.sort(function(a, b){ return b.length - a.length; }).forEach(function(n){
+      if(n) textHtml = textHtml.split("@" + esc(n)).join('<span class="at">@' + esc(n) + '</span>');
+    });
     div.innerHTML =
       '<span class="m-avatar">' + AVATARS[role].svg + '</span>' +
       '<span class="bubble-wrap">' +
         (mine ? "" : '<span class="m-name">' + esc(m.nickname) + ' · ' + AVATARS[role].name + '</span>') +
-        '<span class="bubble">' + esc(m.text) + '</span>' +
+        '<span class="bubble">' + textHtml + '</span>' +
         '<span class="m-time">' + fmtTime(m.ts || Date.now()) + '</span>' +
       '</span>';
     messagesEl.appendChild(div);
@@ -677,7 +718,51 @@
     var now = Date.now(), n = 0;
     for(var k in presence){ if(now - presence[k] < 70000) n++; }
     onlineCount.textContent = Math.max(n, 1);
+    renderMembers();
   }
+
+  /* ---------- Room roster + @mentions ---------- */
+  var roster = {}; /* clientId -> {nick, role} */
+  function noteRoster(id, nick, role){
+    if(!id || id === clientId) return;
+    if(nick && AVATARS[role]) roster[id] = {nick:nick, role:role};
+  }
+  function renderMembers(){
+    var panel = document.getElementById("memberPanel");
+    if(!panel || !panel.classList.contains("open")) return;
+    panel.innerHTML = "";
+    var me = document.createElement("span");
+    me.className = "member-chip me";
+    me.innerHTML = '<span class="mc-avatar">' + (AVATARS[myRole] ? AVATARS[myRole].svg : "") + '</span>' + esc(myNick || "") + ' <span class="mc-role">' + (AVATARS[myRole] ? AVATARS[myRole].name : "") + ' · 你</span>';
+    panel.appendChild(me);
+    var now = Date.now(), others = 0;
+    Object.keys(roster).forEach(function(id){
+      if(!presence[id] || now - presence[id] >= 70000) return;
+      var p = roster[id]; others++;
+      var chip = document.createElement("button");
+      chip.type = "button"; chip.className = "member-chip";
+      chip.innerHTML = '<span class="mc-avatar">' + AVATARS[p.role].svg + '</span>' + esc(p.nick) + ' <span class="mc-role">' + AVATARS[p.role].name + '</span>';
+      chip.addEventListener("click", function(){ insertMention(p.nick); });
+      panel.appendChild(chip);
+    });
+    if(!others){
+      var none = document.createElement("span");
+      none.className = "member-none";
+      none.textContent = "目前只有你一個人 — 把房間連結傳給朋友吧";
+      panel.appendChild(none);
+    }
+  }
+  function insertMention(nick){
+    var v = msgInput.value;
+    if(v && !/\s$/.test(v)) v += " ";
+    msgInput.value = v + "@" + nick + " ";
+    msgInput.focus();
+  }
+  document.getElementById("onlinePill").addEventListener("click", function(){
+    var panel = document.getElementById("memberPanel");
+    panel.classList.toggle("open");
+    renderMembers();
+  });
 
   function payload(obj){
     obj.clientId = clientId; obj.nickname = myNick; obj.role = myRole;
@@ -698,6 +783,7 @@
     }
     var wasKnown = !!presence[m.clientId];
     notePresence(m.clientId);
+    noteRoster(m.clientId, m.nickname, m.role);
     if(m.type === "chat"){
       addChatMessage(m);
       if(m.clientId !== clientId){
@@ -737,7 +823,7 @@
       if(m.to === clientId) onGameDecline(m);
     }
     else if(m.type === "game-cancel"){
-      if(m.to === clientId){ var gi = document.getElementById("gameInbox"); if(gi) gi.style.display = "none"; incomingInvite = null; }
+      if(m.to === clientId){ var gi = document.getElementById("gameInbox"); if(gi) gi.style.display = "none"; incomingInvite = null; if(rematchInvite && rematchInvite.gid === m.gid){ rematchInvite = null; setRematchStatus(""); } }
     }
     else if(m.type === "game-start"){
       if(m.to === clientId) onGameStart(m);
@@ -750,7 +836,7 @@
     }
     else if(m.type === "leave"){
       if(game && m.clientId === game.partner) endGamePanel("對方離開了聊天室，遊戲先到這裡 — 下次再一起玩。");
-      delete presence[m.clientId]; refreshOnline();
+      delete presence[m.clientId]; delete roster[m.clientId]; refreshOnline();
       if(m.clientId !== clientId) addSystem("✦ " + m.nickname + " 離開了聊天室");
     }
   }
@@ -952,6 +1038,8 @@
   var game = null;               /* active game state */
   var pendingInvite = null;      /* {gid, to, game} — I invited, waiting */
   var incomingInvite = null;     /* invite I received */
+  var gamePromptFor = null;      /* partner my un-sent invite prompt is showing for */
+  var rematchInvite = null;      /* rematch invite shown inside the end panel */
   var acceptedGid = null;        /* invite I accepted, waiting for start */
   var inviteTimeout = null;
   var HOLES = [[16,32],[50,24],[84,34],[24,58],[56,52],[86,60],[16,84],[48,82],[78,86]];
@@ -1000,10 +1088,11 @@
   }
   function maybeGamePrompt(cid){
     var e = exch[cid];
-    if(!e || e.n < 10 || e.gamePrompted || game || pendingInvite) return;
+    if(!e || e.n < 10 || e.gamePrompted || game || pendingInvite || incomingInvite) return;
     var gid2 = pairGameId(myRole, e.role);
     if(!gid2) return;
     e.gamePrompted = true;
+    gamePromptFor = cid;
     gamePromptEl.innerHTML = "";
     var span = document.createElement("span");
     span.className = "lp-text";
@@ -1013,12 +1102,13 @@
     yes.addEventListener("click", function(){ sendGameInvite(cid, gid2); });
     var no = document.createElement("button");
     no.className = "lp-no"; no.type = "button"; no.textContent = "下次再說";
-    no.addEventListener("click", function(){ gamePromptEl.style.display = "none"; });
+    no.addEventListener("click", function(){ gamePromptEl.style.display = "none"; gamePromptFor = null; });
     gamePromptEl.appendChild(span); gamePromptEl.appendChild(yes); gamePromptEl.appendChild(no);
     gamePromptEl.style.display = "flex";
   }
   function sendGameInvite(cid, gameId){
     var e = exch[cid]; if(!e) return;
+    gamePromptFor = null;
     var gid = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
     pendingInvite = {gid:gid, to:cid, game:gameId};
     publish({type:"game-invite", game:gameId, to:cid, gid:gid});
@@ -1040,9 +1130,77 @@
       if(pendingInvite && pendingInvite.gid === gid){ pendingInvite = null; gamePromptEl.style.display = "none"; }
     }, 60000);
   }
+  /* ---------- Rematch (再來一局), offered on the end panel ---------- */
+  function rematchEl(){ return document.getElementById("gameRematch"); }
+  function setRematchStatus(t){
+    var el = rematchEl(); if(!el) return;
+    el.innerHTML = t ? '<span class="gr-status">' + esc(t) + '</span>' : "";
+  }
+  function renderRematchButton(){
+    var el = rematchEl(); if(!el || !game) return;
+    el.innerHTML = "";
+    var span = document.createElement("span");
+    span.className = "gr-text"; span.textContent = "差一點就到了 — ";
+    var btn = document.createElement("button");
+    btn.className = "lp-yes"; btn.type = "button"; btn.textContent = "再邀他玩一局";
+    btn.addEventListener("click", function(){
+      if(!game || pendingInvite) return;
+      var partner = game.partner, kind = game.kind, nick = game.partnerNick;
+      var gid = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+      pendingInvite = {gid:gid, to:partner, game:kind};
+      publish({type:"game-invite", game:kind, to:partner, gid:gid});
+      setRematchStatus("已邀請 " + nick + "，等他點頭…");
+      clearTimeout(inviteTimeout);
+      inviteTimeout = setTimeout(function(){
+        if(pendingInvite && pendingInvite.gid === gid){ pendingInvite = null; setRematchStatus("他這次沒有回應 — 沒關係，下次再約。"); }
+      }, 60000);
+    });
+    el.appendChild(span); el.appendChild(btn);
+  }
+  function renderRematchInvite(m, gId){
+    rematchInvite = {gid:m.gid, from:m.clientId};
+    var el = rematchEl(); if(!el) return;
+    el.innerHTML = "";
+    var span = document.createElement("span");
+    span.className = "gr-text";
+    span.textContent = m.nickname + " 邀請你再玩一局『" + GAMES[gId].name + "』 — ";
+    var yes = document.createElement("button");
+    yes.className = "lp-yes"; yes.type = "button"; yes.textContent = "一起玩";
+    yes.addEventListener("click", function(){
+      if(!rematchInvite) return;
+      acceptedGid = rematchInvite.gid;
+      publish({type:"game-accept", to:rematchInvite.from, gid:rematchInvite.gid});
+      rematchInvite = null;
+      setRematchStatus("好，再來一局 — 小飛機正在把場地搬來…");
+    });
+    var no = document.createElement("button");
+    no.className = "lp-no"; no.type = "button"; no.textContent = "先不要";
+    no.addEventListener("click", function(){
+      if(rematchInvite) publish({type:"game-decline", to:rematchInvite.from, gid:rematchInvite.gid});
+      rematchInvite = null;
+      setRematchStatus("");
+    });
+    el.appendChild(span); el.appendChild(yes); el.appendChild(no);
+  }
   function showGameInvite(m){
-    if(game || pendingInvite) return;
     var gId = GAMES[m.game] ? m.game : "water";
+    /* rematch invite, while both players are still looking at the end panel */
+    if(game && game.over && m.clientId === game.partner && gId === game.kind && !pendingInvite){
+      renderRematchInvite(m, gId);
+      return;
+    }
+    if(game || pendingInvite){
+      /* crossed invites: both sides invited at the same moment. Only one
+         outstanding invite per pair — the prince's invite wins, so the
+         non-prince withdraws theirs and takes the prince's instead. */
+      if(pendingInvite && m.clientId === pendingInvite.to && gId === pendingInvite.game && myRole !== "prince"){
+        publish({type:"game-cancel", to:pendingInvite.to, gid:pendingInvite.gid});
+        clearTimeout(inviteTimeout);
+        pendingInvite = null;
+        gamePromptEl.style.display = "none";
+      } else return;
+    }
+    if(gamePromptFor === m.clientId){ gamePromptEl.style.display = "none"; gamePromptFor = null; }
     incomingInvite = {gid:m.gid, from:m.clientId, nick:m.nickname, role:m.role, game:gId};
     gameInboxEl.innerHTML = "";
     var span = document.createElement("span");
@@ -1084,6 +1242,7 @@
     pendingInvite = null;
     gamePromptEl.style.display = "none";
     addSystem("✦ " + m.nickname + " 這次先不要玩 — 沒關係，" + w + "。");
+    if(game && game.over) setRematchStatus(m.nickname + " 這次先不要 — 沒關係，" + w + "。");
   }
   function onGameStart(m){
     if(!acceptedGid || m.gid !== acceptedGid) return;
@@ -1100,6 +1259,7 @@
     };
     document.getElementById("gameTitle").textContent = GAMES[gameId].name;
     document.getElementById("gameEnd").style.display = "none";
+    setRematchStatus(""); rematchInvite = null;
     document.getElementById("gameQuit").style.display = "";
     document.getElementById("gameClose").style.display = "none";
     document.getElementById("gameClock").textContent = "準備中…";
@@ -1152,6 +1312,9 @@
     end.style.display = "";
     if(r.note) addSystem(r.note);
     document.getElementById("gameClock").textContent = "結束了";
+    var GOAL_OF = {water:10, stars:8, seek:3, riddle:3};
+    if((game.count || 0) < (GOAL_OF[game.kind] || 999) && presence[game.partner] && Date.now() - presence[game.partner] < 70000) renderRematchButton();
+    else setRematchStatus("");
     document.getElementById("gameQuit").style.display = "none";
     document.getElementById("gameClose").style.display = "";
     var c = document.getElementById("gameControls"); if(c) c.style.display = "none";
@@ -1580,6 +1743,7 @@
     <div class="game-field" id="gameField"></div>
     <div class="game-controls" id="gameControls" style="display:none"></div>
     <div class="game-end" id="gameEnd" style="display:none"></div>
+    <div class="game-rematch" id="gameRematch"></div>
     <div class="m-row">
       <button type="button" class="m-cancel" id="gameQuit">結束遊戲</button>
       <button type="button" class="m-send" id="gameClose" style="display:none">回到聊天室</button>
