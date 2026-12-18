@@ -424,7 +424,7 @@
   /* ---------- Session persistence (survive page refresh) ---------- */
   var SESSION_KEY = "b612chat.session.v1";
   function saveSession(){
-    try { localStorage.setItem(SESSION_KEY, JSON.stringify({nick:myNick, role:myRole, room:room, cid:clientId})); } catch(e){}
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify({nick:myNick, role:myRole, room:room})); } catch(e){}
   }
   function loadSession(){
     try {
@@ -1537,7 +1537,9 @@
     var qs = "";
     try { qs = new URLSearchParams(location.search).get("room") || ""; } catch(e){}
     if(qs && sanitizeRoom(qs) !== saved.room) return; /* explicit new-room link wins */
-    if(saved.cid) clientId = saved.cid;
+    /* keep this window's own fresh clientId — never adopt a stored one:
+       localStorage is shared by every window of the browser, so reusing a
+       saved cid makes two windows fight over one MQTT connection */
     myNick = saved.nick; myRole = saved.role; room = saved.room;
     assignedRole = saved.role;
     nickInput.value = saved.nick;
