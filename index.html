@@ -88,6 +88,8 @@
     font-size:.84rem;line-height:1.7;color:var(--ink-soft);background:var(--gold-soft);
   }
   .notice strong{color:var(--ink)}
+  .legend{margin-top:14px;text-align:center;font-size:.84rem;line-height:1.8;color:var(--ink-soft);padding:0 8px}
+  .legend b{display:block;color:var(--gold);font-weight:600;letter-spacing:.35em;font-size:.8rem;margin-bottom:2px}
   .join-error{display:none;margin-top:12px;color:var(--bad);font-size:.9rem;font-weight:500}
   /* ---------- Chat screen ---------- */
   #chatScreen{display:none;height:100dvh;flex-direction:column;max-width:760px;margin:0 auto}
@@ -331,6 +333,10 @@
     <button class="enter-btn" id="quizStartBtn" type="button">回答星球的三個問題 →</button>
     <div class="notice">
       <strong>先說清楚：</strong>這間聊天室透過公開的即時中繼服務傳訊息，適合跟朋友輕鬆閒聊；訊息只在連線當下傳遞，<strong>不會保存、也沒有歷史紀錄</strong>，離開後就看不到之前的對話。這裡沒有帳號、也不收集 Email，你的暱稱只存在你自己的瀏覽器裡。請不要在這裡傳密碼、帳號、住址等敏感個人資訊喔。
+    </div>
+    <div class="legend">
+      <b>✦ 星 球 傳 說 ✦</b>
+      傳說，當小王子遇見對的人、聊得夠久，星球會為他們開一場只有兩個人懂的小遊戲。沒有人知道它什麼時候來 — 就像你不會知道，今晚會不會遇見狐狸。
     </div>
   </div>
 
@@ -692,10 +698,12 @@
         lastPartner = m.clientId;
         maybeLetterPrompt(m.clientId);
         maybeGamePrompt(m.clientId);
+        maybePairHint(m.clientId, m.role);
       }
     }
     else if(m.type === "join"){
       if(m.clientId !== clientId && !wasKnown) addSystem("✦ " + m.nickname + "（" + (AVATARS[m.role]?AVATARS[m.role].name:"") + "）走進了聊天室");
+      if(m.clientId !== clientId) maybePairHint(m.clientId, m.role);
       /* reply with a presence ping so the newcomer can count us */
       if(m.clientId !== clientId) publish({type:"presence"});
     }
@@ -955,6 +963,27 @@
     if(o === "fox") return "seek";
     if(o === "snake") return "riddle";
     return null;
+  }
+  var HINT_LINES = {
+    water: "花圃的土，好像有點乾了。",
+    stars: "今晚的星星，好像落得特別慢。",
+    seek: "麥田那邊，好像有誰在等著被找到。",
+    riddle: "沙丘後面，好像有誰在輕聲說著謎語。"
+  };
+  var hintShown = {};
+  function maybePairHint(cid, otherRole){
+    var gid = pairGameId(myRole, otherRole);
+    if(!gid) return;
+    var key = gid + ":" + cid;
+    if(hintShown[key]) return;
+    hintShown[key] = true;
+    setTimeout(function(){
+      if(!presence[cid] || Date.now() - presence[cid] > 70000) return;
+      var e = exch[cid];
+      if(e && e.gamePrompted) return;
+      if(game) return;
+      addSystem("✦ " + HINT_LINES[gid]);
+    }, 3000);
   }
   function roleNick(r){
     if(myRole === r) return myNick;
