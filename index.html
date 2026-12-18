@@ -279,6 +279,7 @@
   .result-hero .rname{font-weight:700;font-size:1.25rem}
   .result-hero .rdesc{font-size:.85rem;color:var(--ink-soft)}
   .result-why{margin-top:10px;line-height:1.8;color:var(--ink);background:var(--gold-soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:.93rem;text-align:left}
+  .result-echo{margin-top:12px;line-height:1.9;color:var(--ink-soft);font-size:.9rem;text-align:left;padding:0 4px}
   .result-note{margin-top:10px;font-size:.85rem;color:var(--ink-soft);line-height:1.7}
 
   .game-box{max-width:560px}
@@ -502,7 +503,7 @@
   var resultCard = document.getElementById("resultCard");
   var quizBody = document.getElementById("quizBody");
   var resultBody = document.getElementById("resultBody");
-  var quizScores = null, quizStep = 0;
+  var quizScores = null, quizStep = 0, quizPicked = [];
 
   function probeRoom(roomCode, done){
     var taken = {};
@@ -556,6 +557,7 @@
       btn.addEventListener("click", function(){
         var o = item.opts[Number(btn.getAttribute("data-i"))];
         for(var k in o.w) quizScores[k] = (quizScores[k] || 0) + o.w[k];
+        quizPicked.push(o.t);
         quizStep++;
         if(quizStep < QUIZ.length) renderQuizStep(); else finishQuiz();
       });
@@ -578,10 +580,16 @@
       var note = "";
       if(roomFull) note = '<div class="result-note">這個房間的五位居民都到齊了，星球破例讓你用最像你的角色進去 — 偶爾，星球上也會有兩朵一樣的花。</div>';
       else if(pick !== top) note = '<div class="result-note">這顆星球已經有一位「' + esc(AVATARS[top].name) + '」了 — 每位居民都是獨一無二的，所以星球把另一個也很像你的角色交給你。</div>';
+      var echo = "";
+      if(quizPicked.length){
+        echo = '<div class="result-echo">你剛才說的話，星球都收好了 — ' +
+          quizPicked.map(function(t){ return '「' + esc(t) + '」'; }).join("") +
+          ' 它想了想，把這個角色交給你。</div>';
+      }
       resultBody.innerHTML =
         '<div class="result-hero"><span class="avatar">' + r.svg + '</span>' +
         '<span class="rname">' + esc(r.name) + '</span>' +
-        '<span class="rdesc">' + esc(r.desc) + '</span></div>' +
+        '<span class="rdesc">' + esc(r.desc) + '</span></div>' + echo +
         '<div class="result-why">星球為什麼選了你 — ' + esc(ROLE_WHY[pick]) + '</div>' + note;
       quizCard.style.display = "none";
       resultCard.style.display = "";
@@ -590,7 +598,7 @@
   }
 
   document.getElementById("quizStartBtn").addEventListener("click", function(){
-    quizScores = {}; quizStep = 0; assignedRole = null;
+    quizScores = {}; quizStep = 0; assignedRole = null; quizPicked = [];
     roomCard.style.display = "none";
     resultCard.style.display = "none";
     quizCard.style.display = "";
